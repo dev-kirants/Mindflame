@@ -1,1 +1,0 @@
-chrome.action.onClicked.addListener(async()=>{const u=chrome.runtime.getURL('app.html'),[t]=await chrome.tabs.query({url:u});if(t){chrome.tabs.update(t.id,{active:true});chrome.windows.update(t.windowId,{focused:true})}else chrome.tabs.create({url:u})});
