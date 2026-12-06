@@ -123,6 +123,7 @@ main{max-width:1100px;margin:0 auto;padding:clamp(12px,2.5vw,24px)}
 .cal .c{min-height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;background:#EEF3EF;font-weight:500;line-height:1.1}.cal .c small{font-size:.7em;font-weight:700}
 .cal .c.P{background:var(--g2);color:#fff}.cal .c.A{background:var(--red);color:#fff}.cal .c.H{background:var(--gold2);color:var(--dg)}.cal .c.L{background:#F2C7C3;color:#8C2018}.cal .c.x{opacity:.35}
 .srw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.cr{text-align:center;font-size:.8rem;color:var(--mu);padding:20px 12px 26px}.cr b{color:var(--g);font-weight:600}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head>
 <body><div id="root"></div>
@@ -228,7 +229,7 @@ async function enrollFP(){const salt=rand(32),c=await navigator.credentials.crea
  V.f={cid:b64(cid),salt:b64(salt),w:await gcm(await aes(out),RAW,'wf')};await flushQ()}
 async function unlockFP(){const out=await prf(ub(V.f.cid),ub(V.f.salt));if(!out)throw new Error('noprf');await openVault(new Uint8Array(await ungcm(await aes(out),V.f.w,'wf')))}
 function fpMsg(e){return e&&e.name=='NotAllowedError'?'Fingerprint was cancelled or not recognised. Try again or use your passphrase.':e&&e.message=='noprf'?'This device cannot use the fingerprint to unlock encrypted data. Use your passphrase.':'Fingerprint needs a device with a fingerprint sensor or Windows Hello / Touch ID.'}
-const shell=inner=>`<div class="lw"><div class="lc">${LOGO}${inner}${STANDALONE?'':'<button class="btn gh" data-inst style="width:100%;margin-top:10px">Install as app</button>'}</div></div>`;
+const shell=inner=>`<div class="lw"><div class="lc">${LOGO}${inner}${STANDALONE?'':'<button class="btn gh" data-inst style="width:100%;margin-top:10px">Install as app</button>'}<footer class="cr">Designed and developed by <b>Dot &amp; Dash Webcraft</b></footer></div></div>`;
 function setupView(){
  $('#root').innerHTML=shell(`<h1>Welcome</h1><p>Create your admin passphrase. It encrypts all data on this device. If you forget it, the data cannot be recovered.</p><div class="err" id="er"></div><label>Tuition name<input id="sn" placeholder="e.g. Sunrise Tuition" autocomplete="off"></label><label>Passphrase (10+ characters)<input id="p1" type="password" autocomplete="new-password"></label><label>Repeat passphrase<input id="p2" type="password" autocomplete="new-password"></label><button class="btn gold" id="go" style="width:100%;margin-top:6px">Create encrypted vault</button><button class="btn gh" id="rs" style="width:100%;margin-top:8px">Restore from Firebase</button>`);
  $('#go').onclick=async()=>{const a=$('#p1').value,e=pwBad(a);if(e)return $('#er').textContent=e;if(a!=$('#p2').value)return $('#er').textContent='Passphrases did not match.';
@@ -252,7 +253,7 @@ setInterval(()=>{if(sessionStorage.tu&&Date.now()-last>5*60*1000)lock()},15000);
 const TABS=[['today','Today'],['students','Students'],['hist','History'],['hol','Holidays']];
 function appView(){
  document.title=D.name||'Tuition Manager';
- $('#root').innerHTML=`<div class="hd"><div class="top">${LOGO}<b>${esc(D.name||'Tuition Manager')}</b><button id="st" aria-label="Settings and backup">Settings</button><button id="lk" aria-label="Lock the app">Lock</button></div><nav class="tabs" id="tabs" aria-label="Sections">${TABS.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('')}</nav></div><main id="pg"></main>`;
+ $('#root').innerHTML=`<div class="hd"><div class="top">${LOGO}<b>${esc(D.name||'Tuition Manager')}</b><button id="st" aria-label="Settings and backup">Settings</button><button id="lk" aria-label="Lock the app">Lock</button></div><nav class="tabs" id="tabs" aria-label="Sections">${TABS.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('')}</nav></div><main id="pg"></main><footer class="cr">Designed and developed by <b>Dot &amp; Dash Webcraft</b></footer>`;
  $('#st').onclick=openSettings;$('#lk').onclick=lock;
  $('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)showTab(b.dataset.t)};
  showTab(S.tab||'today')}
