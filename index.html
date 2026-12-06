@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src data: blob:"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src data: blob:"><meta name="referrer" content="no-referrer">
 <title>Tuition Manager</title>
 <meta name="theme-color" content="#0B3B2A"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B3B2A'/%3E%3Cpath d='M7 10c3-1.6 6-1.6 9 .6 3-2.200 6-2.200 9-.6v12c-3-1.600-6-1.600-9 .6-3-2.200-6-2.200-9-.6z' fill='%23C9A24B'/%3E%3C/svg%3E">
@@ -178,9 +178,9 @@ const attStats=(s,m)=>{let p=0,a=0;const now=td();for(let i=1;i<=dim(m);i++){con
 let PH=new Set(),_db;
 const idb=()=>_db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('tuition_photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
 const tx=async(mode,fn)=>{const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('p',mode),q=fn(t.objectStore('p'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})};
-const phPut=async(k,v)=>{const e=await gcm(CK,enc8.encode(JSON.stringify(v)),'ph|'+k);await tx('readwrite',s=>s.put(e,k));PH.add(k);if(FB&&!NOPUSH)fbReq('photos/'+encodeURIComponent(k),'PUT',e).catch(()=>{})};
+const phPut=async(k,v)=>{const e=await gcm(CK,enc8.encode(JSON.stringify(v)),'ph|'+k);await tx('readwrite',s=>s.put(e,k));PH.add(k);if(FB&&!NOPUSH)fs('/photos/'+encodeURIComponent(k),'PATCH',fv({iv:e.iv,ct:e.ct})).catch(()=>{})};
 const phGet=async k=>{const e=await tx('readonly',s=>s.get(k));return e&&JSON.parse(dec8.decode(await ungcm(CK,e,'ph|'+k)))};
-const phDel=async k=>{if(!PH.has(k))return;PH.delete(k);try{await tx('readwrite',s=>s.delete(k))}catch(e){}if(FB&&!NOPUSH)fbReq('photos/'+encodeURIComponent(k),'DELETE').catch(()=>{})};
+const phDel=async k=>{if(!PH.has(k))return;PH.delete(k);try{await tx('readwrite',s=>s.delete(k))}catch(e){}if(FB&&!NOPUSH)fs('/photos/'+encodeURIComponent(k),'DELETE').catch(()=>{})};
 function setAtt(sid,date,v,toggle=true){const day=D.att[date]||(D.att[date]={});if(toggle&&day[sid]==v)delete day[sid];else if(v)day[sid]=v;else delete day[sid];if(!Object.keys(day).length)delete D.att[date];save();if(day[sid]!='P'){phDel(date+'|'+sid);if(D.log[date]){delete D.log[date][sid];if(!Object.keys(D.log[date]).length)delete D.log[date];save()}}}
 
 /* ---------- ui helpers ---------- */
@@ -567,31 +567,38 @@ async function importStudents(f){const rows=await readXlsx(f);
  if(!await reauth('Enter your passphrase to import students.'))return;
  D.students.push(...ok);save();refresh();toast(ok.length+' students imported')}
 
-/* ---------- Firebase Realtime Database sync (REST, encrypted data only) ---------- */
-let FB=null,TOK=null,TEXP=0,UID='',NOPUSH=false,LASTD=null,CT=0,PEND=null,SERR=0;
+/* ---------- Firebase Firestore sync (REST, encrypted data only) ---------- */
+let FB=null,TOK=null,TEXP=0,UID='',NOPUSH=false,LASTD=null,CT=0,PEND=null,SERR=0,CN=0;
 const fbErr=e=>/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN/.test(e.message)?'Wrong Firebase email or password.':/API key/i.test(e.message)?'The Firebase API key is not valid.':e.message;
 async function fbTok(){if(TOK&&Date.now()<TEXP)return TOK;const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(FB.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:FB.email,password:FB.pw,returnSecureToken:true})}),j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Sign-in failed');TOK=j.idToken;UID=j.localId;TEXP=Date.now()+(+j.expiresIn-120)*1000;return TOK}
-async function fbReq(path,method,q=''){return fbSend(path,method,undefined,q)}
-async function fbSend(path,method,body,q=''){const t=await fbTok(),r=await fetch(FB.databaseURL+'/tuition/'+UID+'/'+path+'.json?auth='+t+q,{method,body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw new Error('Database error '+r.status+'. Check the database rules.');return r.json()}
-const fbPut=(p,b)=>fbSend(p,'PUT',b);
-const fbFields=c=>`<label>Firebase API key<input id="fb_k" autocomplete="off" value="${esc(c.apiKey||'')}"></label><label>Realtime Database URL<input id="fb_u" placeholder="https://your-project-default-rtdb.firebaseio.com" autocomplete="off" value="${esc(c.databaseURL||'')}"></label><label>Firebase login email<input id="fb_e" type="email" autocomplete="off" value="${esc(c.email||'')}"></label><label>Firebase login password<input id="fb_p" type="password" autocomplete="off" value="${esc(c.pw||'')}"></label>`;
-const readFb=r=>{const c={apiKey:$('#fb_k',r).value.trim(),databaseURL:$('#fb_u',r).value.trim().replace(/\/+$/,''),email:$('#fb_e',r).value.trim(),pw:$('#fb_p',r).value};if(!/^[\w-]{20,60}$/.test(c.apiKey)||!/^https:\/\/[\w-]+(\.[\w-]+)*\.(firebaseio\.com|firebasedatabase\.app)$/.test(c.databaseURL)||!c.email||!c.pw)throw new Error('Check the API key, database URL, email and password.');return c};
+async function fs(path,method,body,q=''){const t=await fbTok(),r=await fetch('https://firestore.googleapis.com/v1/projects/'+FB.projectId+'/databases/(default)/documents/tuition/'+UID+path+(q?'?'+q:''),{method,headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(r.status==404)return null;if(!r.ok)throw new Error('Database error '+r.status+'. Check the project ID and the Firestore rules.');return method=='DELETE'?{}:r.json()}
+const fv=o=>({fields:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v=='number'?{integerValue:String(Math.trunc(v))}:{stringValue:String(v)}]))});
+const pv=d=>Object.fromEntries(Object.entries((d&&d.fields)||{}).map(([k,v])=>[k,'integerValue' in v?+v.integerValue:v.stringValue]));
+const fbFields=c=>`<label>Firebase API key<input id="fb_k" autocomplete="off" value="${esc(c.apiKey||'')}"></label><label>Firebase project ID<input id="fb_u" placeholder="my-tuition-app" autocomplete="off" value="${esc(c.projectId||'')}"></label><label>Firebase login email<input id="fb_e" type="email" autocomplete="off" value="${esc(c.email||'')}"></label><label>Firebase login password<input id="fb_p" type="password" autocomplete="off" value="${esc(c.pw||'')}"></label>`;
+const readFb=r=>{const c={apiKey:$('#fb_k',r).value.trim(),projectId:$('#fb_u',r).value.trim(),email:$('#fb_e',r).value.trim(),pw:$('#fb_p',r).value};if(!/^[\w-]{20,60}$/.test(c.apiKey)||!/^[a-z][a-z0-9-]{3,40}$/.test(c.projectId)||!c.email||!c.pw)throw new Error('Check the API key, project ID, email and password.');return c};
 async function saveFb(c){FB=c;localStorage.tu_fb=JSON.stringify(await gcm(CK,enc8.encode(JSON.stringify(c)),'fb'))}
-async function loadFb(){try{FB=JSON.parse(dec8.decode(await ungcm(CK,JSON.parse(localStorage.tu_fb),'fb')))}catch(e){FB=null}}
-async function cloudPush(){clearTimeout(CT);if(!FB||NOPUSH||!LASTD)return;try{await fbPut('vault',{v:2,u:V.u,meta:{salt:V.salt,it:V.it,wp:V.wp},data:LASTD});SERR=0}catch(e){if(!SERR){SERR=1;toast('Cloud sync failed. It will retry.',1)}CT=setTimeout(cloudPush,30000)}}
-async function cloudSync(){try{const c=await fbReq('vault','GET');
-  if(c&&c.data){let o;try{o=JSON.parse(dec8.decode(await ungcm(CK,c.data,'data')))}catch(e){NOPUSH=true;return toast('This Firebase account holds data from a different vault. Sync is paused so nothing is overwritten.',1)}
-   if(c.u>(V.u||0)){D=Object.assign(blank(),o);V.u=c.u;const m=c.meta||{};if(typeof m.salt=='string'&&typeof m.wp=='object'&&m.it>=1e5&&m.it<=5e6){V.salt=m.salt;V.it=m.it;V.wp=m.wp}LASTD=c.data;await tx('readwrite',s=>s.put(c.data,'__data'));localStorage[VK]=JSON.stringify(V);appView();toast('Updated from cloud')}}
-  if(!c||!c.data||c.u<=(V.u||0)){await flushQ();await cloudPush()}
-  const sh=(await fbReq('photos','GET','&shallow=true'))||{};
-  for(const k in sh)if(!PH.has(k)){const e=await fbReq('photos/'+encodeURIComponent(k),'GET');if(e&&e.iv&&e.ct){await tx('readwrite',s=>s.put(e,k));PH.add(k)}}
-  for(const k of [...PH])if(!(k in sh)&&k!='__data'){const e=await tx('readonly',s=>s.get(k));if(e)await fbPut('photos/'+encodeURIComponent(k),e)}
+async function loadFb(){try{FB=JSON.parse(dec8.decode(await ungcm(CK,JSON.parse(localStorage.tu_fb),'fb')));if(!FB.projectId)FB=null}catch(e){FB=null}}
+async function cloudPush(){clearTimeout(CT);if(!FB||NOPUSH||!LASTD)return;try{const ct=LASTD.ct,n=Math.ceil(ct.length/8e5)||1;
+ for(let i=0;i<n;i++)await fs('/chunks/c'+i,'PATCH',fv({s:ct.slice(i*8e5,(i+1)*8e5)}));
+ await fs('','PATCH',fv({u:V.u,it:V.it,salt:V.salt,wpiv:V.wp.iv,wpct:V.wp.ct,iv:LASTD.iv,n}));
+ for(let i=n;i<CN;i++)await fs('/chunks/c'+i,'DELETE');CN=n;SERR=0}catch(e){if(!SERR){SERR=1;toast('Cloud sync failed. It will retry.',1)}CT=setTimeout(cloudPush,30000)}}
+async function cloudGet(){const d=await fs('','GET');if(!d)return null;const m=pv(d);
+ if(!(m.n>=1&&m.n<=200)||!(m.it>=1e5&&m.it<=5e6)||typeof m.salt!='string'||!m.wpiv||!m.wpct||!m.iv)throw new Error('The saved cloud data looks damaged.');
+ const parts=await Promise.all(Array.from({length:m.n},(_,i)=>fs('/chunks/c'+i,'GET')));if(parts.some(p=>!p))throw new Error('The saved cloud data is incomplete.');CN=m.n;
+ return{u:m.u,meta:{salt:m.salt,it:m.it,wp:{iv:m.wpiv,ct:m.wpct}},data:{iv:m.iv,ct:parts.map(p=>pv(p).s).join('')}}}
+async function photoIds(){const ids=new Set();let tk='';do{const r=await fs('/photos','GET',undefined,'pageSize=300&mask.fieldPaths=iv'+(tk?'&pageToken='+encodeURIComponent(tk):''));for(const d of(r&&r.documents)||[])ids.add(decodeURIComponent(d.name.split('/').pop()));tk=r&&r.nextPageToken}while(tk);return ids}
+async function cloudSync(){try{const c=await cloudGet();
+  if(c){let o;try{o=JSON.parse(dec8.decode(await ungcm(CK,c.data,'data')))}catch(e){NOPUSH=true;return toast('This Firebase account holds data from a different vault. Sync is paused so nothing is overwritten.',1)}
+   if(c.u>(V.u||0)){D=Object.assign(blank(),o);V.u=c.u;V.salt=c.meta.salt;V.it=c.meta.it;V.wp=c.meta.wp;LASTD=c.data;await tx('readwrite',s=>s.put(c.data,'__data'));localStorage[VK]=JSON.stringify(V);appView();toast('Updated from cloud')}}
+  if(!c||c.u<=(V.u||0)){await flushQ();await cloudPush()}
+  const sh=await photoIds();
+  for(const k of sh)if(!PH.has(k)){const e=pv(await fs('/photos/'+encodeURIComponent(k),'GET'));if(e.iv&&e.ct){await tx('readwrite',s=>s.put({iv:e.iv,ct:e.ct},k));PH.add(k)}}
+  for(const k of[...PH])if(!sh.has(k)&&k!='__data'){const e=await tx('readonly',s=>s.get(k));if(e)await fs('/photos/'+encodeURIComponent(k),'PATCH',fv({iv:e.iv,ct:e.ct}))}
  }catch(e){toast('Cloud sync: '+fbErr(e),1)}}
 function restoreView(){$('#root').innerHTML=shell(`<h1>Restore from Firebase</h1><p>Enter the Firebase details you used before. Your data stays encrypted until you enter your passphrase.</p><div class="err" id="er"></div>${fbFields({})}<button class="btn" id="go" style="width:100%;margin-top:6px">Restore</button><button class="btn gh" id="bkb" style="width:100%;margin-top:8px">Back</button>`);
  $('#bkb').onclick=setupView;
- $('#go').onclick=async()=>{try{$('#go').disabled=true;$('#er').textContent='Connecting…';const c=readFb(document);FB=c;TOK=null;const v=await fbReq('vault','GET'),m=v&&v.meta;
-  if(!m||typeof m.salt!='string'||!m.wp||typeof m.wp.iv!='string'||!(m.it>=1e5&&m.it<=5e6)||!v.data||typeof v.data.ct!='string')throw new Error('No saved vault was found for this Firebase account.');
-  V={v:2,salt:m.salt,it:m.it,wp:{iv:String(m.wp.iv),ct:String(m.wp.ct)},f:null,u:+v.u||0};await tx('readwrite',s=>s.put({iv:String(v.data.iv),ct:v.data.ct},'__data'));localStorage[VK]=JSON.stringify(V);PEND=c;FB=null;TOK=null;loginView(false)}
+ $('#go').onclick=async()=>{try{$('#go').disabled=true;$('#er').textContent='Connecting…';const c=readFb(document);FB=c;TOK=null;const v=await cloudGet();if(!v)throw new Error('No saved vault was found for this Firebase account.');
+  V={v:2,salt:v.meta.salt,it:v.meta.it,wp:v.meta.wp,f:null,u:+v.u||0};await tx('readwrite',s=>s.put(v.data,'__data'));localStorage[VK]=JSON.stringify(V);PEND=c;FB=null;TOK=null;loginView(false)}
   catch(e){FB=null;$('#go').disabled=false;$('#er').textContent=fbErr(e)}}}
 document.addEventListener('click',e=>{if(e.target.closest('#rs'))restoreView()});
 
