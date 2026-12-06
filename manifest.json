@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Tuition Manager",
+  "version": "2.0.1",
+  "description": "Encrypted tuition attendance and fee manager with fingerprint unlock.",
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "Open Tuition Manager", "default_icon": "icon.png" },
+  "background": { "service_worker": "background.js" },
+  "omnibox": { "keyword": "tm" },
+  "commands": { "open-app": { "suggested_key": { "default": "Alt+Shift+T" }, "description": "Open Tuition Manager" } },
+  "permissions": ["unlimitedStorage", "geolocation", "contextMenus"],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'none'" }
+}
