@@ -137,11 +137,18 @@ main{max-width:1100px;margin:0 auto;padding:clamp(12px,2.5vw,24px)}
 .kr button{min-height:44px;min-width:58px;padding:0 10px;background:#fff;color:var(--dg);border:2px solid var(--bd)}
 .kr .pb:hover{border-color:var(--g2)}.kr .ab:hover{border-color:var(--red)}
 .kr .pb.on{background:var(--g2);border-color:var(--g2);color:#fff}.kr .ab.on{background:var(--red);border-color:var(--red);color:#fff}
-.tabs button{font-size:.9em}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{font-size:.9em;flex:1 0 auto;padding:0 13px;white-space:nowrap}
+.pyr{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--bd);border-left:5px solid #cdd9d0;border-radius:var(--r);padding:8px 10px}
+.pyr.ok{border-left-color:var(--g2);background:#F7FCF8}.pyr.no{border-left-color:var(--red);background:#FFF9F8}
+.pyr .who2{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 190px}.pyr .who2 small{display:block;color:var(--mu)}
+.pya{display:flex;gap:8px;align-items:center;margin-left:auto}.pya .btn{min-height:44px}
 .fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:20;min-height:56px;padding:0 22px;border-radius:28px;background:var(--gold);color:var(--dg);box-shadow:0 6px 18px #0004;display:flex;gap:8px;align-items:center;font-size:1.05em}
 .fab:hover{background:var(--gold2)}.fab[hidden]{display:none}
 main{padding-bottom:92px}
 .dr .nm{display:flex;align-items:center;min-width:0}
+.dr .rt{display:flex;gap:10px;align-items:center}
+.wa{display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:#25D366;color:#fff;text-decoration:none;flex-shrink:0}.wa:hover{background:#1ebe5b}.wa.off{background:#b4c0b8}.wa.off:hover{background:#a3b0a8}
 .fdot{background:none;min-width:40px;min-height:44px;padding:0;display:grid;place-items:center;flex-shrink:0}.fdot:hover{background:none}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle}.dot.g{background:var(--g2)}.dot.r{background:var(--red)}.dot.n{background:#b4c0b8}
 .lgd{color:var(--mu);margin:12px 0 0;font-size:.85em}.lgd .dot{width:10px;height:10px;margin:0 5px 0 12px}.lgd .dot:first-child{margin-left:0}
@@ -284,15 +291,15 @@ let last=Date.now();['pointerdown','keydown','touchstart'].forEach(ev=>addEventL
 setInterval(()=>{if(sessionStorage.tu&&Date.now()-last>5*60*1000)lock()},15000);let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hid=Date.now();flushQ().then(()=>cloudPush())}else if(sessionStorage.tu&&hid&&Date.now()-hid>120000)lock()});
 
 /* ---------- dashboard ---------- */
-const TABS=[['today','Dashboard'],['mark','Mark'],['students','Students'],['hist','History'],['hol','Holidays']];
+const TABS=[['today','Dashboard'],['mark','Mark'],['students','Students'],['pay','Payments'],['hist','History'],['hol','Holidays']];
 function appView(){
  document.title=D.name||'Tuition Manager';
  $('#root').innerHTML=`<div class="hd"><div class="top">${LOGO}<b>${esc(D.name||'Tuition Manager')}</b><button id="st" aria-label="Settings and backup">Settings</button><button id="lk" aria-label="Lock the app">Lock</button></div><nav class="tabs" id="tabs" aria-label="Sections">${TABS.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('')}</nav></div><main id="pg"></main><button class="fab" id="fab" aria-label="Mark attendance"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.500"/></svg>Mark</button><footer class="cr">Designed and developed by <b>Dot &amp; Dash Webcraft</b></footer>`;
  $('#st').onclick=openSettings;$('#fab').onclick=()=>showTab('mark');$('#lk').onclick=lock;
  $('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)showTab(b.dataset.t)};
  showTab(S.tab||'today')}
-function showTab(t){S.tab=t;$('#fab').hidden=t=='mark';document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.t==t);b.setAttribute('aria-current',b.dataset.t==t?'page':'false')});({today:todayView,mark:markView,students:studentsView,hist:histView,hol:holView})[t]();scrollTo(0,0)}
-function refresh(){({today:drawDash,mark:drawMark,students:drawStudents,hist:drawHist,hol:drawHol})[S.tab||'today']()}
+function showTab(t){S.tab=t;$('#fab').hidden=t=='mark';document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.t==t);b.setAttribute('aria-current',b.dataset.t==t?'page':'false')});({today:todayView,mark:markView,students:studentsView,pay:payView,hist:histView,hol:holView})[t]();scrollTo(0,0)}
+function refresh(){({today:drawDash,mark:drawMark,students:drawStudents,pay:drawPay,hist:drawHist,hol:drawHol})[S.tab||'today']()}
 /* ---------- remove leftovers: times, location and photos exist only while a student is present ---------- */
 function sweepOrphans(){let ch=false;for(const d in D.log){for(const id in D.log[d])if((D.att[d]||{})[id]!='P'){delete D.log[d][id];ch=true}if(!Object.keys(D.log[d]).length)delete D.log[d]}
  [...PH].filter(k=>/^\d{4}-\d{2}-\d{2}\|/.test(k)).forEach(k=>{const i=k.indexOf('|');if((D.att[k.slice(0,i)]||{})[k.slice(i+1)]!='P')phDel(k)});if(ch)save()}
@@ -302,10 +309,10 @@ const rangeOf=k=>{const t=td();return k=='d'?[t,t]:k=='w'?[addDays(t,-6),t]:k=='
 const rangeDur=(sid,a,b)=>{let t=0,n=0,miss=0;const now=td();for(const d in D.log){if(d<a||d>b)continue;const r=D.log[d][sid];if(!r)continue;const x=dayMin(sid,d);if(x>0){t+=x;n++}else if(r.in&&!r.out&&d<now)miss++}return{t,n,miss}};
 function todayView(){
  $('#pg').innerHTML=`<section class="hero"><div><h2>Dashboard</h2><small>${esc(dLong(td()))}</small></div></section>
- <section class="pn" style="margin-top:14px"><h3>Attendance hours</h3><div class="chips" id="rc"></div><div class="tb" style="margin-top:6px"><select id="bt" aria-label="Filter by batch"></select></div><p id="rl" style="margin:0;color:var(--mu)"></p><div class="dtot" id="dtt"></div><div id="dls"></div><p class="lgd"><i class="dot g"></i>Fee paid this month<i class="dot r"></i>Fee not paid. Tap the dot to open fees.</p></section>`;
+ <section class="pn" style="margin-top:14px"><h3>Attendance hours</h3><div class="chips" id="rc"></div><div class="tb" style="margin-top:6px"><select id="bt" aria-label="Filter by batch"></select></div><p id="rl" style="margin:0;color:var(--mu)"></p><div class="dtot" id="dtt"></div><div id="dls"></div><p class="lgd"><i class="dot g"></i>Fee paid this month<i class="dot r"></i>Fee not paid. Tap a dot to open Payments.</p></section>`;
  $('#rc').onclick=e=>{const b=e.target.closest('[data-r]');if(b){S.rg=b.dataset.r;drawDash()}};
  $('#bt').onchange=e=>{S.batch=e.target.value;drawDash()};
- $('#dls').onclick=e=>{const b=e.target.closest('[data-a]'),r=e.target.closest('[data-id]');if(!b||!r)return;if(b.dataset.a=='open')openProfile(r.dataset.id);else if(b.dataset.a=='fee')openFee(r.dataset.id)};
+ $('#dls').onclick=e=>{const b=e.target.closest('[data-a]'),r=e.target.closest('[data-id]');if(!b||!r)return;if(b.dataset.a=='open')openProfile(r.dataset.id);else if(b.dataset.a=='fee')showTab('pay')};
  drawDash()}
 function drawDash(){
  const k=S.rg||'d',[a,b]=rangeOf(k),now=td(),M=ym(now);
@@ -355,6 +362,37 @@ function drawMark(){
   const sub=lg&&lg.in?'In '+fmtT(lg.in.t)+(lg.out?' · Out '+fmtT(lg.out.t):''):e=='L'?'On leave':e=='H'?'Holiday':s.batch||'No batch';
   return `<div class="kr ${e=='P'?'rp':e=='A'||e=='L'?'ra':e=='H'?'rh':''}" data-id="${s.id}"><span style="min-width:0;display:flex;gap:8px;align-items:center">${PH.has(d+'|'+s.id)?`<button class="thumb" data-a="ph" data-ph="${d}|${s.id}" aria-label="View photo of ${esc(s.name)}"></button>`:''}<span style="min-width:0"><b>${esc(s.name)}</b><small>${esc(sub)}</small></span></span>${mid}<button class="ab ${e=='A'||e=='L'?'on':''}" data-a="A" aria-pressed="${e=='A'||e=='L'}" aria-label="Mark ${esc(s.name)} absent">Absent</button></div>`}).join(''):`<div class="empty">${all.length?(f=='N'?'Everyone is marked.':'No students match.'):'No students attending on this date.'}</div>`;
  document.querySelectorAll('#kl [data-ph]').forEach(b=>phGet(b.dataset.ph).then(r=>{if(r)b.style.backgroundImage='url("'+r.img+'")'}).catch(()=>{}))}
+
+/* ---------- Payments tab ---------- */
+function payView(){
+ S.pm=S.pm||ym(td());
+ $('#pg').innerHTML=`<div class="sh"><h2>Payments</h2></div>
+ <div class="tb"><div class="ms" style="margin-left:0"><button id="pp" aria-label="Previous month">‹</button><b id="pl" style="min-width:130px"></b><button id="pnx" aria-label="Next month">›</button></div></div>
+ <div class="tb"><input type="search" id="pq" placeholder="Search student" aria-label="Search students"><select id="pbt" aria-label="Filter by batch"></select></div>
+ <div class="chips" id="pc" style="margin-bottom:8px"></div><div class="sum" id="ps"></div><div class="list" id="pls"></div>`;
+ const mv=n=>{const x=new Date(+S.pm.slice(0,4),+S.pm.slice(5)-1+n,1);S.pm=x.getFullYear()+'-'+p2(x.getMonth()+1);drawPay()};
+ $('#pp').onclick=()=>mv(-1);$('#pnx').onclick=()=>mv(1);
+ $('#pq').oninput=e=>{S.pq=e.target.value;drawPay()};$('#pbt').onchange=e=>{S.batch=e.target.value;drawPay()};
+ $('#pc').onclick=e=>{const b=e.target.closest('[data-k]');if(b){S.pf=b.dataset.k;drawPay()}};
+ $('#pls').onclick=async e=>{const b=e.target.closest('[data-a]'),r=e.target.closest('[data-id]');if(!b||!r)return;const id=r.dataset.id,s=D.students.find(x=>x.id==id),M=S.pm;if(!s)return;
+  if(b.dataset.a=='det')openFee(id,M);
+  else if(b.dataset.a=='nowa')toast('Add a phone number for '+s.name+' in the Students tab.',1);
+  else if(b.dataset.a=='paid'){const bal=due(s)-paid(s,M);if(bal<=0)return;if(!await ask('Mark '+inr(bal)+' as paid for '+s.name+' ('+mFull(M)+')?','Mark paid'))return;((D.pay[M]||(D.pay[M]={}))[id]||(D.pay[M][id]=[])).push({amt:bal,date:td()});save();drawPay();toast('Fee marked paid')}};
+ $('#pq').value=S.pq||'';drawPay()}
+function drawPay(){
+ const M=S.pm,f=S.pf||'all',q=(S.pq||'').trim().toLowerCase();
+ const bs=[...new Set(D.students.map(s=>s.batch).filter(Boolean))].sort();if(S.batch&&!bs.includes(S.batch))S.batch='';
+ $('#pbt').innerHTML='<option value="">All batches</option>'+bs.map(x=>`<option ${x==S.batch?'selected':''}>${esc(x)}</option>`).join('');
+ $('#pl').textContent=mFull(M);
+ const all=D.students.filter(s=>(!S.batch||s.batch==S.batch)&&inMonth(s,M)&&(due(s)>0||paid(s,M)>0)).sort(byName),isP=s=>status(s,M)=='paid'||status(s,M)=='free';
+ const np=all.filter(s=>!isP(s)).length;let col=0,pend=0;all.forEach(s=>{col+=paid(s,M);pend+=Math.max(0,due(s)-paid(s,M))});
+ $('#pc').innerHTML=[['all','All ('+all.length+')'],['un','Not paid ('+np+')'],['pd','Paid ('+(all.length-np)+')']].map(k=>`<button class="${f==k[0]?'on':''}" data-k="${k[0]}">${k[1]}</button>`).join('');
+ $('#ps').innerHTML=`<span>Collected <b>${inr(col)}</b></span><span>Pending <b>${inr(pend)}</b></span>`;
+ if(!D.students.length)return $('#pls').innerHTML='<div class="empty"><h3>No students yet</h3><p>Add students in the Students tab first.</p></div>';
+ const v=all.filter(s=>(!q||s.name.toLowerCase().includes(q))&&(f=='all'||(f=='un')==!isP(s)));
+ $('#pls').innerHTML=v.length?v.map(s=>{const ok=isP(s),bal=Math.max(0,due(s)-paid(s,M)),u=ok?'':waUrl(s,M,bal);
+  const wa=ok?'':u?`<a class="wa" href="${u}" target="_blank" rel="noopener" aria-label="Send WhatsApp reminder to ${esc(s.name)}">${WAI}</a>`:`<button class="wa off" data-a="nowa" aria-label="No phone number for ${esc(s.name)}">${WAI}</button>`;
+  return `<div class="pyr ${ok?'ok':'no'}" data-id="${s.id}"><span class="who2"><i class="dot ${ok?'g':'r'}"></i><span style="min-width:0"><button class="lnk" data-a="det">${esc(s.name)}</button><small>Fee ${inr(due(s))} · Paid ${inr(paid(s,M))}${ok?'':' · Balance '+inr(bal)}</small></span></span><span class="pya">${ok?'<button class="btn gh" data-a="det">Details</button>':`${wa}<button class="btn" data-a="paid">Mark paid</button>`}</span></div>`}).join(''):`<div class="empty">${all.length?'No students match.':'No fees for this month.'}</div>`}
 
 /* ---------- Students tab ---------- */
 const byName=(a,b)=>a.name.localeCompare(b.name);
@@ -485,9 +523,11 @@ function mxHTML(s,st,cal){
  if(d>0){h+=`<div class="pf"><label>Amount (₹)<input id="pa" type="number" inputmode="numeric" min="1" value="${bal||''}"></label><label>Paid on<input id="pdte" type="date" value="${now}"></label><button class="btn" data-a="ap">Add payment</button></div>`;
   if(bal>0)h+=`<div class="dacts">${bal>0?`<button class="btn gold" data-a="full">Mark fully paid (${inr(bal)})</button>`:''}${waLink(s,m,bal)}</div>`}
  return h+'</div>'}
+const WAI=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.6-4.7A8.500 8.500 0 1 1 8 19.500z"/><path d="M9 9.500c0 3 2.500 5.500 5.500 5.500l1-1.500-2-1-.8.800c-.8-.4-1.500-1.100-1.900-1.900l.8-.8-1-2z"/></svg>`;
+function waUrl(s,m,bal){let n=(s.phone||'').replace(/\D/g,'');if(!n)return'';if(n.length==10)n='91'+n;const t=`Hello${s.parent?' '+s.parent:''}, this is a gentle reminder that the tuition fee for ${s.name} for ${mFull(m)} has a balance of ${inr(bal)}. Thank you.`;return 'https://wa.me/'+n+'?text='+encodeURIComponent(t)}
 function waLink(s,m,bal){let n=(s.phone||'').replace(/\D/g,'');if(!n)return'';if(n.length==10)n='91'+n;const t=`Hello${s.parent?' '+s.parent:''}, this is a gentle reminder that the tuition fee for ${s.name} for ${mFull(m)} has a balance of ${inr(bal)}. Thank you.`;return `<a class="btn gh" style="display:inline-grid;place-items:center;padding:0 16px;min-height:44px;border-radius:10px;text-decoration:none;font-weight:600" href="https://wa.me/${n}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">WhatsApp reminder</a>`}
-function bindMx(root,sid,cal){
- const st={m:ym(S.date)},get=()=>D.students.find(x=>x.id==sid),draw=()=>{root.innerHTML=mxHTML(get(),st,cal)};draw();
+function bindMx(root,sid,cal,m0){
+ const st={m:m0||ym(S.date)},get=()=>D.students.find(x=>x.id==sid),draw=()=>{root.innerHTML=mxHTML(get(),st,cal)};draw();
  const mv=n=>{const x=new Date(+st.m.slice(0,4),+st.m.slice(5)-1+n,1);st.m=x.getFullYear()+'-'+p2(x.getMonth()+1);draw()};
  const addPay=(amt,date)=>{if(!(amt>0))return toast('Enter an amount above 0',1);((D.pay[st.m]||(D.pay[st.m]={}))[sid]||(D.pay[st.m][sid]=[])).push({amt,date});save();draw();refresh();toast('Payment saved')};
  root.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
@@ -511,7 +551,7 @@ function openStudent(id){
   if(id)Object.assign(s,o);else D.students.push({id:uid(),...o});save();m.remove();refresh();toast(id?'Changes saved':n+' added')};
  if(id)$('#del',m).onclick=async()=>{if(!await reauth('Enter your passphrase to delete this student.',true))return;if(!await ask('Delete '+s.name+' with all attendance and payment records? This cannot be undone. To keep the history, untick "Currently attending" instead.','Delete student'))return;
   D.students=D.students.filter(x=>x.id!=id);for(const d in D.att){delete D.att[d][id];if(!Object.keys(D.att[d]).length)delete D.att[d]}for(const k in D.pay)delete D.pay[k][id];for(const d in D.log){delete D.log[d][id];if(!Object.keys(D.log[d]).length)delete D.log[d]}D.leave.forEach(l=>l.sids=l.sids.filter(x=>x!=id));D.leave=D.leave.filter(l=>l.sids.length);[...PH].filter(k=>k.endsWith('|'+id)).forEach(phDel);save();m.remove();refresh();toast('Student deleted')}}
-function openFee(id){const s=D.students.find(x=>x.id==id);if(!s)return;const m=modal(`<h3>${esc(s.name)}</h3><div id="mx"></div><div class="dacts"><span class="sp"></span><button class="btn gh" data-close>Done</button></div>`);bindMx($('#mx',m),id,false)}
+function openFee(id,mo){const s=D.students.find(x=>x.id==id);if(!s)return;const m=modal(`<h3>${esc(s.name)}</h3><div id="mx"></div><div class="dacts"><span class="sp"></span><button class="btn gh" data-close>Done</button></div>`);bindMx($('#mx',m),id,false,mo)}
 
 /* ---------- settings, backup ---------- */
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
