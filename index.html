@@ -124,6 +124,7 @@ main{max-width:1100px;margin:0 auto;padding:clamp(12px,2.5vw,24px)}
 .cal .c.P{background:var(--g2);color:#fff}.cal .c.A{background:var(--red);color:#fff}.cal .c.H{background:var(--gold2);color:var(--dg)}.cal .c.L{background:#F2C7C3;color:#8C2018}.cal .c.x{opacity:.35}
 .srw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .cr{text-align:center;font-size:.8rem;color:var(--mu);padding:20px 12px 26px}.cr b{color:var(--g);font-weight:600}
+.cal button.c{border:0;font:inherit;cursor:pointer;padding:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head>
 <body><div id="root"></div>
@@ -469,7 +470,7 @@ function openSettings(){
 $('#cloud',m).onclick=async()=>{if(!CLOUD.apiKey)return toast('Cloud sync is not set up in this copy of the app.',1);
  if(FB){if(!await reauth('Enter your passphrase to turn off cloud sync.',true))return;FB=TOK=null;localStorage.removeItem('tu_fb');localStorage.tu_syncoff=1;m.remove();return toast('Cloud sync turned off')}
  const pw=await askPw('Enter your passphrase to turn on cloud sync.');if(!pw)return;
- try{toast('Connecting…');await saveFb(await deriveCred(pw));localStorage.removeItem('tu_syncoff');NOPUSH=false;TOK=null;m.remove();await cloudSync()}catch(e){FB=null;toast(fbErr(e),1)}};
+ try{toast('Connecting…');await saveFb(await deriveCred(pw));localStorage.removeItem('tu_syncoff');NOPUSH=false;TOK=null;m.remove();await cloudSync(true)}catch(e){FB=null;toast(fbErr(e),1)}};
 $('#imp',m).onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx';i.onchange=async()=>{try{await importStudents(i.files[0])}catch(e){toast(e&&e.message=='headers'?'The first row must have Name and Email ID columns. Use the template.':'Could not read this file. Use the .xlsx template.',1)}};i.click()};
 $('#bk',m).onclick=async()=>{const pw=await askPw('Enter your passphrase to encrypt the backup.');if(!pw)return;dl('tuition-backup-'+td()+'.enc.json',JSON.stringify(await encBackup(pw)),'application/json');toast('Encrypted backup downloaded')};
  $('#rs',m).onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{let x=JSON.parse(await i.files[0].text());if(x.tm==2){const pw=await askPw('Enter the passphrase this backup was made with.',false);if(!pw)return;x=await decBackup(x,pw)}if(!Array.isArray(x.students)||typeof x.att!='object'||typeof x.pay!='object')throw 0;
@@ -522,16 +523,22 @@ async function viewPhoto(sid,date){
 /* ---------- read-only student profile, guarded edit, backup cleaning ---------- */
 const sf=v=>/^[=+\-@\t\r]/.test(v)&&!/^\+?[\d\s()-]+$/.test(v)?"'"+v:v;
 async function editStudent(id){if(await reauth('Enter your passphrase to edit student details.'))openStudent(id)}
-function openProfile(id){const s=D.students.find(x=>x.id==id);if(!s)return;let mo=ym(S.date);
+function openProfile(id){const s=D.students.find(x=>x.id==id);if(!s)return;let mo=ym(S.date),ed=false;
  const m=modal(`<div id="pf"></div><div class="dacts"><span class="sp"></span><button class="btn" data-close>Close</button></div>`),root=$('#pf',m);
  const draw=()=>{const now=td(),first=new Date(+mo.slice(0,4),+mo.slice(5)-1,1).getDay(),at=attStats(s,mo),t=at.p+at.a,L={P:'P',A:'A',L:'Leave',H:'Hol'},pr=[],ab=[];let c='';
-  for(let i=1;i<=dim(mo);i++){const d=mo+'-'+p2(i),off=d>now||(s.join&&d<s.join),v=off?'':eff(s.id,d);if(v=='P')pr.push(i);else if(v=='A'||v=='L')ab.push(i);c+=`<div class="c ${v} ${off?'x':''}"><span>${i}</span><small>${L[v]||''}</small></div>`}
+  for(let i=1;i<=dim(mo);i++){const d=mo+'-'+p2(i),off=d>now||(s.join&&d<s.join),v=off?'':eff(s.id,d);if(v=='P')pr.push(i);else if(v=='A'||v=='L')ab.push(i);const t2=`<span>${i}</span><small>${L[v]||''}</small>`;c+=ed&&!off?`<button class="c ${v}" data-d="${d}" aria-label="${mFull(mo)} ${i}">${t2}</button>`:`<div class="c ${v} ${off?'x':''}">${t2}</div>`}
   root.innerHTML=`<div class="wh"><span class="av">${esc(s.name[0]||'?').toUpperCase()}</span><span style="min-width:0"><h3>${esc(s.name)}</h3><small>${esc([s.batch,s.active?'':'Not attending'].filter(Boolean).join(' · ')||'No batch')}</small></span></div>${s.email?`<p style="margin:8px 0 0"><a class="lk" style="margin:0" href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>`:''}
   <div class="ms" style="margin:10px 0 6px"><button data-a="pm" aria-label="Previous month">‹</button><b>${mFull(mo)}</b><button data-a="nm" aria-label="Next month">›</button></div>
   <div class="sum"><span>Attended <b>${at.p}</b></span><span>Absent <b>${at.a}</b></span><span>Attendance <b>${t?Math.round(at.p/t*100)+'%':'-'}</b></span></div>
   <div class="cal">${'SMTWTFS'.split('').map(x=>`<i>${x}</i>`).join('')}${'<span></span>'.repeat(first)}${c}</div>
-  <p style="margin:6px 0"><b>Days attended:</b> ${pr.join(', ')||'none'}</p><p style="margin:6px 0"><b>Days absent:</b> ${ab.join(', ')||'none'}</p><small style="color:var(--mu)">Read only. Leave days count as absent. Holidays are not counted.</small>`};
- root.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const x=new Date(+mo.slice(0,4),+mo.slice(5)-1+(b.dataset.a=='pm'?-1:1),1);mo=x.getFullYear()+'-'+p2(x.getMonth()+1);draw()};draw()}
+  <p style="margin:6px 0"><b>Days attended:</b> ${pr.join(', ')||'none'}</p><p style="margin:6px 0"><b>Days absent:</b> ${ab.join(', ')||'none'}</p><small style="color:var(--mu)">${ed?'Tap a day: Present, then Absent, then cleared. ':''}Leave days count as absent. Holidays are not counted.</small><div class="tb" style="margin-top:10px">${ed?'<button class="btn gh" data-a="clr">Clear this month</button><button class="btn" data-a="done">Done</button>':'<button class="btn gh" data-a="ed">Edit attendance</button>'}</div>`};
+ root.onclick=async e=>{const c=e.target.closest('[data-d]');
+  if(c&&ed){const d=c.dataset.d,v=(D.att[d]||{})[s.id];setAtt(s.id,d,v=='P'?'A':v=='A'?'':'P',false);draw();refresh();return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a=='ed'){if(await reauth('Enter your passphrase to edit attendance.')){ed=true;draw()}}
+  else if(a=='done'){ed=false;draw()}
+  else if(a=='clr'){if(await ask('Delete all attendance records for '+s.name+' in '+mFull(mo)+'?','Delete')){for(let i=1;i<=dim(mo);i++)setAtt(s.id,mo+'-'+p2(i),'',false);draw();refresh();toast('Attendance cleared')}}
+  else{const x=new Date(+mo.slice(0,4),+mo.slice(5)-1+(a=='pm'?-1:1),1);mo=x.getFullYear()+'-'+p2(x.getMonth()+1);draw()}};draw()}
 const ID=/^[\w-]{1,40}$/,DT=/^\d{4}-\d{2}-\d{2}$/,sx=(v,n)=>String(v??'').slice(0,n),dt=v=>DT.test(v),ro=v=>v&&typeof v=='object'?v:{};
 function clean(x){const o=blank(),ok=new Set();o.name=sx(x.name,80);
  x.students.forEach(s=>{if(s&&ID.test(s.id)){ok.add(s.id);o.students.push({id:s.id,name:sx(s.name,80),phone:sx(s.phone,20),email:sx(s.email,120),parent:sx(s.parent,80),batch:sx(s.batch,60),note:sx(s.note,200),fee:Math.max(0,+s.fee||0),join:dt(s.join)?s.join:'',active:!!s.active})}});
@@ -573,7 +580,7 @@ async function importStudents(f){const rows=await readXlsx(f);
 
 /* ---------- Firebase Firestore sync (REST, encrypted data only) ---------- */
 let FB=null,TOK=null,TEXP=0,UID='',NOPUSH=false,LASTD=null,CT=0,PEND=null,SERR=0,CN=0;
-const fbErr=e=>/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN/.test(e.message)?'No cloud data found for this passphrase.':/API key|API_KEY/i.test(e.message)?'The Firebase API key is not valid.':/OPERATION_NOT_ALLOWED/.test(e.message)?'Turn on Email/Password sign-in in Firebase Authentication.':e.message;
+const fbErr=e=>/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN/.test(e.message)?'No cloud data found for this passphrase. Check the passphrase, and make sure cloud sync was turned on and finished on your original device first.':/API key|API_KEY/i.test(e.message)?'The Firebase API key is not valid.':/OPERATION_NOT_ALLOWED|CONFIGURATION_NOT_FOUND/.test(e.message)?'Firebase Authentication is not set up yet. In the Firebase console open Authentication, click Get started, then turn on Email/Password.':/Failed to fetch/i.test(e.message)?'Could not reach Firebase. Check your internet connection and the API key.':e.message;
 async function fbAuth(kind){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+kind+'?key='+encodeURIComponent(FB.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:FB.email,password:FB.pw,returnSecureToken:true})}),j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Sign-in failed');return j}
 async function fbTok(){if(TOK&&Date.now()<TEXP)return TOK;let j;try{j=await fbAuth('signInWithPassword')}catch(e){if(FB.noCreate||!/EMAIL_NOT_FOUND|INVALID_LOGIN|INVALID_PASSWORD/.test(e.message))throw e;try{j=await fbAuth('signUp')}catch(e2){throw new Error(/EMAIL_EXISTS/.test(e2.message)?'The cloud account does not match this passphrase.':e2.message)}}TOK=j.idToken;UID=j.localId;TEXP=Date.now()+(+j.expiresIn-120)*1000;return TOK}
 async function deriveCred(pw){const k=await crypto.subtle.importKey('raw',enc8.encode(pw),'PBKDF2',false,['deriveBits']),b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-512',salt:enc8.encode('tuition-cloud-account-v1|'+CLOUD.projectId),iterations:IT},k,384)),hx=a=>[...a].map(x=>x.toString(16).padStart(2,'0')).join('');return{email:'u'+hx(b.subarray(0,16))+'@tuition-sync.app',pw:hx(b.subarray(16,48))}}
@@ -593,13 +600,14 @@ async function cloudGet(){const d=await fs('','GET');if(!d)return null;const m=p
  const parts=await Promise.all(Array.from({length:m.n},(_,i)=>fs('/chunks/c'+i,'GET')));if(parts.some(p=>!p))throw new Error('The saved cloud data is incomplete.');CN=m.n;
  return{u:m.u,meta:{salt:m.salt,it:m.it,wp:{iv:m.wpiv,ct:m.wpct}},data:{iv:m.iv,ct:parts.map(p=>pv(p).s).join('')}}}
 async function photoIds(){const ids=new Set();let tk='';do{const r=await fs('/photos','GET',undefined,'pageSize=300&mask.fieldPaths=iv'+(tk?'&pageToken='+encodeURIComponent(tk):''));for(const d of(r&&r.documents)||[])ids.add(decodeURIComponent(d.name.split('/').pop()));tk=r&&r.nextPageToken}while(tk);return ids}
-async function cloudSync(){try{const c=await cloudGet();
+async function cloudSync(manual){try{const c=await cloudGet();
   if(c){let o;try{o=JSON.parse(dec8.decode(await ungcm(CK,c.data,'data')))}catch(e){NOPUSH=true;return toast('This Firebase account holds data from a different vault. Sync is paused so nothing is overwritten.',1)}
    if(c.u>(V.u||0)){D=Object.assign(blank(),o);V.u=c.u;V.salt=c.meta.salt;V.it=c.meta.it;V.wp=c.meta.wp;LASTD=c.data;await tx('readwrite',s=>s.put(c.data,'__data'));localStorage[VK]=JSON.stringify(V);appView();toast('Updated from cloud')}}
   if(!c||c.u<=(V.u||0)){await flushQ();await cloudPush()}
   const sh=await photoIds();
   for(const k of sh)if(!PH.has(k)){const e=pv(await fs('/photos/'+encodeURIComponent(k),'GET'));if(e.iv&&e.ct){await tx('readwrite',s=>s.put({iv:e.iv,ct:e.ct},k));PH.add(k)}}
   for(const k of[...PH])if(!sh.has(k)&&k!='__data'){const e=await tx('readonly',s=>s.get(k));if(e)await fs('/photos/'+encodeURIComponent(k),'PATCH',fv({iv:e.iv,ct:e.ct}))}
+ if(manual)toast('Cloud sync complete. Your data is saved online.')
  }catch(e){toast('Cloud sync: '+fbErr(e),1)}}
 function restoreView(){$('#root').innerHTML=shell(`<h1>Restore from cloud</h1><p>Enter your passphrase to download your encrypted data. It stays encrypted until you unlock it.</p><div class="err" id="er"></div><label>Passphrase<input id="pw" type="password" autocomplete="current-password"></label><button class="btn" id="go" style="width:100%;margin-top:6px">Restore</button><button class="btn gh" id="bkb" style="width:100%;margin-top:8px">Back</button>`);
  $('#bkb').onclick=setupView;
