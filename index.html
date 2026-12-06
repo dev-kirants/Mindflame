@@ -124,7 +124,31 @@ main{max-width:1100px;margin:0 auto;padding:clamp(12px,2.5vw,24px)}
 .cal .c.P{background:var(--g2);color:#fff}.cal .c.A{background:var(--red);color:#fff}.cal .c.H{background:var(--gold2);color:var(--dg)}.cal .c.L{background:#F2C7C3;color:#8C2018}.cal .c.x{opacity:.35}
 .srw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .cr{text-align:center;font-size:.8rem;color:var(--mu);padding:20px 12px 26px}.cr b{color:var(--g);font-weight:600}
-.cal button.c{border:0;font:inherit;cursor:pointer;padding:0}
+.dr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--bd);align-items:center}
+.dr small{color:var(--mu);display:block}.dr .tm{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.dr .bar{grid-column:1/-1;height:6px;border-radius:4px;background:var(--lg);overflow:hidden}.dr .bar i{display:block;height:100%;background:var(--g2);border-radius:4px}
+.dtot{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.dtot span{background:var(--lg);border-radius:8px;padding:4px 10px}
+.hrow .ed{min-height:38px;padding:0 12px;background:#E8EFE9;color:var(--dg)}.hrow .ed:hover{background:#d8e4db}
+.pn .chips{margin:6px 0}
+.kl{display:grid;gap:6px}
+.kr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;background:#fff;border:1px solid var(--bd);border-left:5px solid #cdd9d0;border-radius:10px;padding:5px 8px 5px 10px}
+.kr.rp{border-left-color:var(--g2);background:#F7FCF8}.kr.ra{border-left-color:var(--red);background:#FFF9F8}.kr.rh{border-left-color:var(--gold);background:#FFFAEB}
+.kr b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kr small{color:var(--mu);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kr button{min-height:44px;min-width:58px;padding:0 10px;background:#fff;color:var(--dg);border:2px solid var(--bd)}
+.kr .pb:hover{border-color:var(--g2)}.kr .ab:hover{border-color:var(--red)}
+.kr .pb.on{background:var(--g2);border-color:var(--g2);color:#fff}.kr .ab.on{background:var(--red);border-color:var(--red);color:#fff}
+.tabs button{font-size:.9em}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:20;min-height:56px;padding:0 22px;border-radius:28px;background:var(--gold);color:var(--dg);box-shadow:0 6px 18px #0004;display:flex;gap:8px;align-items:center;font-size:1.05em}
+.fab:hover{background:var(--gold2)}.fab[hidden]{display:none}
+main{padding-bottom:92px}
+.dr .nm{display:flex;align-items:center;min-width:0}
+.fdot{background:none;min-width:40px;min-height:44px;padding:0;display:grid;place-items:center;flex-shrink:0}.fdot:hover{background:none}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle}.dot.g{background:var(--g2)}.dot.r{background:var(--red)}.dot.n{background:#b4c0b8}
+.lgd{color:var(--mu);margin:12px 0 0;font-size:.85em}.lgd .dot{width:10px;height:10px;margin:0 5px 0 12px}.lgd .dot:first-child{margin-left:0}
+.kr .co{background:var(--gold);color:var(--dg);border-color:var(--gold)}.kr .co:hover{background:var(--gold2);border-color:var(--gold2)}
+.kr button{min-width:64px}
+.kr .thumb{min-width:40px;width:40px;min-height:40px;padding:0;border:2px solid var(--gold);background-color:#ddd;flex-shrink:0}
+@media(max-width:400px){.kr button{min-width:56px;padding:0 6px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head>
 <body><div id="root"></div>
@@ -163,7 +187,10 @@ const b64=b=>{b=new Uint8Array(b);let s='';for(let i=0;i<b.length;i+=8192)s+=Str
 const blank=()=>({students:[],att:{},pay:{},log:{},hol:[],leave:[],off:[],name:''});
 let D=blank();
 
-let FT=0;const save=()=>{clearTimeout(FT);FT=setTimeout(flushQ,200)};
+const gz=async u=>typeof CompressionStream=='undefined'?u:new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+const ungz=async u=>u[0]==0x1f&&u[1]==0x8b?new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):u;
+const pack=async o=>gz(enc8.encode(JSON.stringify(o))),unpack=async b=>JSON.parse(dec8.decode(await ungz(new Uint8Array(b))));
+let FT=0,DIRTY=false;const save=()=>{DIRTY=true;clearTimeout(FT);FT=setTimeout(flushQ,200)};
 
 let S={date:td(),q:'',f:'all',batch:''},KB=null;
 
@@ -178,12 +205,16 @@ const leaveOf=(sid,d)=>D.leave.find(x=>d>=x.from&&d<=x.to&&x.sids.includes(sid))
 const eff=(sid,d)=>{const v=(D.att[d]||{})[sid];if(v)return v;if(isHol(d))return'H';if(leaveOf(sid,d))return'L';return''};
 const studentsOn=d=>D.students.filter(s=>(!s.join||s.join<=d)&&(s.active||(D.att[d]||{})[s.id])).sort((a,b)=>a.name.localeCompare(b.name));
 const attStats=(s,m)=>{let p=0,a=0;const now=td();for(let i=1;i<=dim(m);i++){const d=m+'-'+p2(i);if(d>now||(s.join&&d<s.join))continue;const e=eff(s.id,d);if(e=='P')p++;else if(e=='A'||e=='L')a++}return{p,a}};
+const fmtDur=min=>{min=Math.round(min);if(min<=0)return'0 min';const h=Math.floor(min/60),m=min%60;return h?h+' h'+(m?' '+m+' min':''):m+' min'};
+const durMs=(r,d)=>{if(!r||!r.in)return 0;const e=r.out?r.out.t:(d==td()?Date.now():0);return e>r.in.t?e-r.in.t:0};
+const dayMin=(sid,d)=>durMs((D.log[d]||{})[sid],d)/60000;
+const monthDur=(sid,m)=>{let t=0,n=0,miss=0;const now=td();for(const d in D.log){if(d.slice(0,7)!=m)continue;const r=D.log[d][sid];if(!r)continue;const x=dayMin(sid,d);if(x>0){t+=x;n++}else if(r.in&&!r.out&&d<now)miss++}return{t,n,miss}};
 let PH=new Set(),_db;
 const idb=()=>_db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('tuition_photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
 const tx=async(mode,fn)=>{const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('p',mode),q=fn(t.objectStore('p'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})};
-const phPut=async(k,v)=>{const e=await gcm(CK,enc8.encode(JSON.stringify(v)),'ph|'+k);await tx('readwrite',s=>s.put(e,k));PH.add(k);if(FB&&!NOPUSH)fs('/photos/'+encodeURIComponent(k),'PATCH',fv({iv:e.iv,ct:e.ct})).catch(()=>{})};
+const phPut=async(k,v)=>{const e=await gcm(CK,enc8.encode(JSON.stringify(v)),'ph|'+k);await tx('readwrite',s=>s.put(e,k));PH.add(k)};
 const phGet=async k=>{const e=await tx('readonly',s=>s.get(k));return e&&JSON.parse(dec8.decode(await ungcm(CK,e,'ph|'+k)))};
-const phDel=async k=>{if(!PH.has(k))return;PH.delete(k);try{await tx('readwrite',s=>s.delete(k))}catch(e){}if(FB&&!NOPUSH)fs('/photos/'+encodeURIComponent(k),'DELETE').catch(()=>{})};
+const phDel=async k=>{if(!PH.has(k))return;PH.delete(k);try{await tx('readwrite',s=>s.delete(k))}catch(e){}};
 function setAtt(sid,date,v,toggle=true){const day=D.att[date]||(D.att[date]={});if(toggle&&day[sid]==v)delete day[sid];else if(v)day[sid]=v;else delete day[sid];if(!Object.keys(day).length)delete D.att[date];save();if(day[sid]!='P'){phDel(date+'|'+sid);if(D.log[date]){delete D.log[date][sid];if(!Object.keys(D.log[date]).length)delete D.log[date];save()}}}
 
 /* ---------- ui helpers ---------- */
@@ -205,12 +236,12 @@ let V=(()=>{try{return JSON.parse(localStorage[VK]||'null')}catch(e){return null
 let fails=+localStorage.tu_fail||0,until=+localStorage.tu_until||0,lvl=+localStorage.tu_lvl||0,authAt=0;
 const wait=ms=>ms>=60000?Math.ceil(ms/60000)+' min':Math.ceil(ms/1000)+' sec';
 const pwBad=a=>a.length<10?'Use at least 10 characters. A few random words work well.':/^(.)\1+$/.test(a)?'Choose something less repetitive.':'';
-async function flush(){if(!CK)return;try{const d=await gcm(CK,enc8.encode(JSON.stringify(D)),'data');LASTD=d;V.u=Date.now();await tx('readwrite',s=>s.put(d,'__data'));localStorage[VK]=JSON.stringify(V);clearTimeout(CT);CT=setTimeout(cloudPush,3000)}catch(e){toast('Could not save. Browser storage is full or blocked.',1)}}
-const flushQ=()=>Q=Q.then(flush);
-async function openVault(raw){RAW=raw;CK=await aes(raw);const e=await tx('readonly',s=>s.get('__data'));D=e?Object.assign(blank(),JSON.parse(dec8.decode(await ungcm(CK,e,'data')))):blank()}
-async function createVault(pw,name){const salt=b64(rand(16)),dek=rand(32);D=blank();D.name=name;V={v:2,salt,it:IT,wp:await gcm(await kek(pw,salt,IT),dek,'wp'),f:null};RAW=dek;CK=await aes(dek);await flushQ()}
+async function flush(force){if(!CK||!(DIRTY||force))return;DIRTY=false;try{const d=await gcm(CK,await pack(D),'data');LASTD=d;V.u=Date.now();await tx('readwrite',s=>s.put(d,'__data'));localStorage[VK]=JSON.stringify(V);clearTimeout(CT);CT=setTimeout(cloudPush,45000)}catch(e){DIRTY=true;toast('Could not save. Browser storage is full or blocked.',1)}}
+const flushQ=f=>Q=Q.then(()=>flush(f));
+async function openVault(raw){RAW=raw;CK=await aes(raw);const e=await tx('readonly',s=>s.get('__data'));D=e?Object.assign(blank(),await unpack(await ungcm(CK,e,'data'))):blank()}
+async function createVault(pw,name){const salt=b64(rand(16)),dek=rand(32);D=blank();D.name=name;V={v:2,salt,it:IT,wp:await gcm(await kek(pw,salt,IT),dek,'wp'),f:null};RAW=dek;CK=await aes(dek);await flushQ(true)}
 async function unlockPw(pw,verify){let dek;try{dek=new Uint8Array(await ungcm(await kek(pw,V.salt,V.it),V.wp,'wp'))}catch(e){return false}if(!verify)await openVault(dek);return true}
-async function setPw(pw){V.salt=b64(rand(16));V.it=IT;V.wp=await gcm(await kek(pw,V.salt,V.it),RAW,'wp');await flushQ();if(FB){try{await saveFb(await deriveCred(pw));TOK=null;CN=0;await cloudPush()}catch(e){toast('Passphrase changed, but cloud sync could not move to it. Turn sync off and on again.',1)}}}
+async function setPw(pw){V.salt=b64(rand(16));V.it=IT;V.wp=await gcm(await kek(pw,V.salt,V.it),RAW,'wp');await flushQ(true);if(FB){try{await saveFb(await deriveCred(pw));TOK=null;CN=0;await cloudPush()}catch(e){toast('Passphrase changed, but cloud sync could not move to it. Turn sync off and on again.',1)}}}
 async function attempt(pw,verify){
  if(Date.now()<until)return{ok:false,msg:'Too many wrong tries. Wait '+wait(until-Date.now())+'.'};
  if(await unlockPw(pw,verify)){fails=lvl=0;localStorage.tu_fail=0;localStorage.tu_lvl=0;return{ok:true}}
@@ -229,7 +260,7 @@ const fpSupported=async()=>{try{return !!(window.PublicKeyCredential&&await Publ
 async function prf(cid,salt){const g=await navigator.credentials.get({publicKey:{challenge:rand(32),allowCredentials:[{type:'public-key',id:cid,transports:['internal']}],userVerification:'required',extensions:{prf:{eval:{first:salt}}},timeout:60000}});const r=g.getClientExtensionResults().prf;return r&&r.results&&r.results.first}
 async function enrollFP(){const salt=rand(32),c=await navigator.credentials.create({publicKey:{challenge:rand(32),rp:{name:'Tuition Manager'},user:{id:rand(16),name:'admin',displayName:'Admin'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},extensions:{prf:{eval:{first:salt}}},timeout:60000}});
  const cid=new Uint8Array(c.rawId);let out=(c.getClientExtensionResults().prf||{}).results;out=out&&out.first||await prf(cid,salt);if(!out)throw new Error('noprf');
- V.f={cid:b64(cid),salt:b64(salt),w:await gcm(await aes(out),RAW,'wf')};await flushQ()}
+ V.f={cid:b64(cid),salt:b64(salt),w:await gcm(await aes(out),RAW,'wf')};await flushQ(true)}
 async function unlockFP(){const out=await prf(ub(V.f.cid),ub(V.f.salt));if(!out)throw new Error('noprf');await openVault(new Uint8Array(await ungcm(await aes(out),V.f.w,'wf')))}
 function fpMsg(e){return e&&e.name=='NotAllowedError'?'Fingerprint was cancelled or not recognised. Try again or use your passphrase.':e&&e.message=='noprf'?'This device cannot use the fingerprint to unlock encrypted data. Use your passphrase.':'Fingerprint needs a device with a fingerprint sensor or Windows Hello / Touch ID.'}
 const shell=inner=>`<div class="lw"><div class="lc">${LOGO}${inner}${STANDALONE?'':'<button class="btn gh" data-inst style="width:100%;margin-top:10px">Install as app</button>'}<footer class="cr">Designed and developed by <b>Dot &amp; Dash Webcraft</b></footer></div></div>`;
@@ -247,72 +278,83 @@ function loginView(auto){
  const tryFP=async()=>{try{await unlockFP();enter()}catch(e){$('#er').textContent=fpMsg(e)}};
  if(V.f){$('#fp').onclick=tryFP;if(auto)tryFP()}}
 
-function enter(){sessionStorage.tu='1';KB=null;last=Date.now();authAt=Date.now();appView();(async()=>{if(PEND){await saveFb(PEND);PEND=null}else await loadFb();if(FB)cloudSync()})()}
-async function lock(){await flushQ();await cloudPush();FB=TOK=null;LASTD=null;NOPUSH=false;sessionStorage.removeItem('tu');authAt=0;RAW=CK=null;D=blank();document.querySelectorAll('.ov').forEach(o=>o.remove());loginView(false)}
+function enter(){sessionStorage.tu='1';KB=null;last=Date.now();authAt=Date.now();appView();setTimeout(sweepOrphans,1500);(async()=>{if(PEND){await saveFb(PEND);PEND=null}else await loadFb();if(FB)cloudSync()})()}
+async function lock(){await flushQ();await cloudPush();FB=TOK=null;LASTD=PUSHED=null;NOPUSH=false;sessionStorage.removeItem('tu');authAt=0;RAW=CK=null;D=blank();document.querySelectorAll('.ov').forEach(o=>o.remove());loginView(false)}
 let last=Date.now();['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,()=>last=Date.now(),{passive:true}));
-setInterval(()=>{if(sessionStorage.tu&&Date.now()-last>5*60*1000)lock()},15000);let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hid=Date.now();flushQ()}else if(sessionStorage.tu&&hid&&Date.now()-hid>120000)lock()});
+setInterval(()=>{if(sessionStorage.tu&&Date.now()-last>5*60*1000)lock()},15000);let hid=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hid=Date.now();flushQ().then(()=>cloudPush())}else if(sessionStorage.tu&&hid&&Date.now()-hid>120000)lock()});
 
 /* ---------- dashboard ---------- */
-const TABS=[['today','Today'],['students','Students'],['hist','History'],['hol','Holidays']];
+const TABS=[['today','Dashboard'],['mark','Mark'],['students','Students'],['hist','History'],['hol','Holidays']];
 function appView(){
  document.title=D.name||'Tuition Manager';
- $('#root').innerHTML=`<div class="hd"><div class="top">${LOGO}<b>${esc(D.name||'Tuition Manager')}</b><button id="st" aria-label="Settings and backup">Settings</button><button id="lk" aria-label="Lock the app">Lock</button></div><nav class="tabs" id="tabs" aria-label="Sections">${TABS.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('')}</nav></div><main id="pg"></main><footer class="cr">Designed and developed by <b>Dot &amp; Dash Webcraft</b></footer>`;
- $('#st').onclick=openSettings;$('#lk').onclick=lock;
+ $('#root').innerHTML=`<div class="hd"><div class="top">${LOGO}<b>${esc(D.name||'Tuition Manager')}</b><button id="st" aria-label="Settings and backup">Settings</button><button id="lk" aria-label="Lock the app">Lock</button></div><nav class="tabs" id="tabs" aria-label="Sections">${TABS.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('')}</nav></div><main id="pg"></main><button class="fab" id="fab" aria-label="Mark attendance"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.500"/></svg>Mark</button><footer class="cr">Designed and developed by <b>Dot &amp; Dash Webcraft</b></footer>`;
+ $('#st').onclick=openSettings;$('#fab').onclick=()=>showTab('mark');$('#lk').onclick=lock;
  $('#tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)showTab(b.dataset.t)};
  showTab(S.tab||'today')}
-function showTab(t){S.tab=t;document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.t==t);b.setAttribute('aria-current',b.dataset.t==t?'page':'false')});({today:todayView,students:studentsView,hist:histView,hol:holView})[t]();scrollTo(0,0)}
-function refresh(){({today:refreshToday,students:drawStudents,hist:drawHist,hol:drawHol})[S.tab||'today']()}
+function showTab(t){S.tab=t;$('#fab').hidden=t=='mark';document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.t==t);b.setAttribute('aria-current',b.dataset.t==t?'page':'false')});({today:todayView,mark:markView,students:studentsView,hist:histView,hol:holView})[t]();scrollTo(0,0)}
+function refresh(){({today:drawDash,mark:drawMark,students:drawStudents,hist:drawHist,hol:drawHol})[S.tab||'today']()}
+/* ---------- remove leftovers: times, location and photos exist only while a student is present ---------- */
+function sweepOrphans(){let ch=false;for(const d in D.log){for(const id in D.log[d])if((D.att[d]||{})[id]!='P'){delete D.log[d][id];ch=true}if(!Object.keys(D.log[d]).length)delete D.log[d]}
+ [...PH].filter(k=>/^\d{4}-\d{2}-\d{2}\|/.test(k)).forEach(k=>{const i=k.indexOf('|');if((D.att[k.slice(0,i)]||{})[k.slice(i+1)]!='P')phDel(k)});if(ch)save()}
+/* ---------- Dashboard: hours in class with timeline, fee dots ---------- */
+const RG=[['d','Today'],['w','1 week'],['m','This month'],['o','Overall']];
+const rangeOf=k=>{const t=td();return k=='d'?[t,t]:k=='w'?[addDays(t,-6),t]:k=='m'?[ym(t)+'-01',t]:['0000-00-00',t]};
+const rangeDur=(sid,a,b)=>{let t=0,n=0,miss=0;const now=td();for(const d in D.log){if(d<a||d>b)continue;const r=D.log[d][sid];if(!r)continue;const x=dayMin(sid,d);if(x>0){t+=x;n++}else if(r.in&&!r.out&&d<now)miss++}return{t,n,miss}};
 function todayView(){
- $('#pg').innerHTML=`<section class="hero"><div><h2 id="dl"></h2><small id="gr"></small></div>
-  <div class="acts"><div class="ds"><button id="pd" aria-label="Previous day">‹</button><input type="date" id="dt" aria-label="Choose date"><button id="nd" aria-label="Next day">›</button><button id="tdy">Today</button></div><button class="btn gold" id="all">Mark all present</button></div></section>
-  <div class="cards" id="cards"></div>
-  <div class="tb"><input type="search" id="q" placeholder="Search student or phone" aria-label="Search students"><select id="bt" aria-label="Filter by batch"></select>
-   <div class="ms"><button id="pm" aria-label="Previous month">‹</button><b id="ml"></b><button id="nm" aria-label="Next month">›</button></div></div>
-  <div class="chips" id="chips" style="margin-bottom:10px"></div>
-  <div class="list" id="list"></div>`;
- const setDate=d=>{if(d){S.date=d;refresh()}};
- $('#pd').onclick=()=>setDate(addDays(S.date,-1));$('#nd').onclick=()=>setDate(addDays(S.date,1));$('#tdy').onclick=()=>setDate(td());
- $('#dt').onchange=e=>setDate(e.target.value);
- $('#pm').onclick=()=>shiftMonth(-1);$('#nm').onclick=()=>shiftMonth(1);
- $('#q').oninput=e=>{S.q=e.target.value;drawList()};$('#bt').onchange=e=>{S.batch=e.target.value;drawList();drawCards()};
- $('#all').onclick=markAll;
- $('#chips').onclick=e=>{const b=e.target.closest('[data-f]');if(b){S.f=b.dataset.f;drawList()}};
- $('#cards').onclick=e=>{const b=e.target.closest('[data-f]');if(b){S.f=S.f==b.dataset.f?'all':b.dataset.f;drawList()}};
- $('#list').onclick=e=>{if(e.target.closest('[data-add]'))return openStudent();const b=e.target.closest('[data-a]'),r=e.target.closest('.row');if(!b||!r)return;const id=r.dataset.id,a=b.dataset.a;
-  if(a=='P'&&(D.att[S.date]||{})[id]!='P')startIn(id,S.date,false);else if(a=='P'||a=='A'){setAtt(id,S.date,a);refresh()}else if(a=='out')checkOut(id);else if(a=='log')showLog(id,S.date);else if(a=='cam')camClick(id);else if(a=='open')openProfile(id);else if(a=='fee')openFee(id)};
- refreshToday()}
-function shiftMonth(n){const[y,m]=[+S.date.slice(0,4),+S.date.slice(5,7)],x=new Date(y,m-1+n,1),nm=x.getFullYear()+'-'+p2(x.getMonth()+1);S.date=nm==ym(td())?td():nm+'-01';refresh()}
-function markAll(){const day=D.att[S.date]||(D.att[S.date]={});let n=0;activeOn(S.date).filter(s=>!S.batch||s.batch==S.batch).forEach(s=>{if(!eff(s.id,S.date)){day[s.id]='P';n++}});if(!Object.keys(day).length)delete D.att[S.date];save();refresh();toast(n?n+' marked present':'Everyone is already marked')}
-function refreshToday(){
- $('#dl').textContent=S.date==td()?'Today':dLong(S.date).split(',')[0];
- {const hr=isHol(S.date);$('#gr').innerHTML=esc(dLong(S.date))+(hr?` <span class="chip H" style="margin-left:6px">${esc(hr)}</span>`:'')}$('#dt').value=S.date;$('#ml').textContent=mFull(ym(S.date));
+ $('#pg').innerHTML=`<section class="hero"><div><h2>Dashboard</h2><small>${esc(dLong(td()))}</small></div></section>
+ <section class="pn" style="margin-top:14px"><h3>Attendance hours</h3><div class="chips" id="rc"></div><div class="tb" style="margin-top:6px"><select id="bt" aria-label="Filter by batch"></select></div><p id="rl" style="margin:0;color:var(--mu)"></p><div class="dtot" id="dtt"></div><div id="dls"></div><p class="lgd"><i class="dot g"></i>Fee paid this month<i class="dot r"></i>Fee not paid. Tap the dot to open fees.</p></section>`;
+ $('#rc').onclick=e=>{const b=e.target.closest('[data-r]');if(b){S.rg=b.dataset.r;drawDash()}};
+ $('#bt').onchange=e=>{S.batch=e.target.value;drawDash()};
+ $('#dls').onclick=e=>{const b=e.target.closest('[data-a]'),r=e.target.closest('[data-id]');if(!b||!r)return;if(b.dataset.a=='open')openProfile(r.dataset.id);else if(b.dataset.a=='fee')openFee(r.dataset.id)};
+ drawDash()}
+function drawDash(){
+ const k=S.rg||'d',[a,b]=rangeOf(k),now=td(),M=ym(now);
+ $('#rc').innerHTML=RG.map(x=>`<button class="${k==x[0]?'on':''}" data-r="${x[0]}">${x[1]}</button>`).join('');
  const bs=[...new Set(D.students.map(s=>s.batch).filter(Boolean))].sort();if(S.batch&&!bs.includes(S.batch))S.batch='';
- $('#bt').innerHTML='<option value="">All batches</option>'+bs.map(b=>`<option ${b==S.batch?'selected':''}>${esc(b)}</option>`).join('');
- drawCards();drawList()}
-function drawCards(){
- const list=activeOn(S.date).filter(s=>!S.batch||s.batch==S.batch),day=D.att[S.date]||{},M=ym(S.date);
- let p=0,a=0,hh=0;list.forEach(s=>{const e=eff(s.id,S.date);if(e=='P')p++;else if(e=='A'||e=='L')a++;else if(e=='H')hh++});
- let col=0,pend=0,pc=0;D.students.filter(s=>inMonth(s,M)&&(!S.batch||s.batch==S.batch)).forEach(s=>{const d=due(s),pd=paid(s,M);col+=pd;if(pd<d){pend+=d-pd;pc++}});
- const c=(f,cls,v,l)=>`<button class="card ${cls} ${S.f==f?'on':''}" data-f="${f}"><b>${v}</b><small>${l}</small></button>`;
- $('#cards').innerHTML=c('P','',p,'Present')+c('A','a',a,'Absent')+c('N','m',list.length-p-a-hh,'Not marked')+c('due','f',inr(pend),pc+' unpaid · '+mFull(M).split(' ')[0])+`<div class="card f" style="border-top-color:var(--g)"><b>${inr(col)}</b><small>Collected · ${mFull(M).split(' ')[0]}</small></div>`}
-function drawList(){
- const M=ym(S.date),q=S.q.trim().toLowerCase(),E=id=>eff(id,S.date),G=id=>{const e=E(id);return e=='L'?'A':e};
- let all=activeOn(S.date).filter(s=>!S.batch||s.batch==S.batch);
- const cnt={all:all.length,P:0,A:0,N:0,due:0};all.forEach(s=>{const v=G(s.id);if(v=='P')cnt.P++;else if(v=='A')cnt.A++;else if(!v)cnt.N++;if(['due','part'].includes(status(s,M)))cnt.due++});
- const L={all:'All',P:'Present',A:'Absent',N:'Not marked',due:'Fee pending'};
- $('#chips').innerHTML=Object.keys(L).map(k=>`<button class="${S.f==k?'on':''}" data-f="${k}">${L[k]} (${cnt[k]})</button>`).join('');
- let v=all.filter(s=>!q||s.name.toLowerCase().includes(q)||(s.phone||'').includes(q)||(s.email||'').toLowerCase().includes(q));
- v=v.filter(s=>{const x=G(s.id);return S.f=='all'||(S.f=='P'&&x=='P')||(S.f=='A'&&x=='A')||(S.f=='N'&&!x)||(S.f=='due'&&['due','part'].includes(status(s,M)))});
- if(!D.students.length){$('#list').innerHTML=`<div class="empty"><h3>No students yet</h3><p>Add your first student to start marking attendance.</p><button class="btn gold" data-add="1">+ Add student</button></div>`;return}
- if(!v.length){$('#list').innerHTML=`<div class="empty">${all.length?'No students match this filter.':'No students attending on this date.'}</div>`;return}
- $('#list').innerHTML=v.map(s=>{const x=E(s.id),st=status(s,M),at=attStats(s,M),bal=due(s)-paid(s,M);
-  const live=S.date==td(),lg=(D.log[S.date]||{})[s.id];
-  const mid=x=='P'&&lg?(live&&!lg.out?'<button class="co" data-a="out">Check out</button>':`<button class="pb on" data-a="log">${lg.out?'Done':'Present'}</button>`):`<button class="pb ${x=='P'?'on':''}" data-a="P" aria-pressed="${x=='P'}">${live?'Check in':'Present'}</button>`;
-  const tm=lg?(lg.in?'In '+fmtT(lg.in.t):'')+(lg.out?' · Out '+fmtT(lg.out.t):''):'';
-  const fl={paid:'Paid',part:'Partial · '+inr(bal)+' left',due:'Unpaid · '+inr(bal),free:'No fee'}[st];
-  return `<div class="row ${x=='P'?'rp':x=='A'||x=='L'?'ra':x=='H'?'rh':''}" data-id="${s.id}"><button class="who" data-a="open" aria-label="Open ${esc(s.name)}"><span class="av">${esc(s.name[0]||'?').toUpperCase()}</span><span><b>${esc(s.name)}</b><small>${esc(s.batch||'No batch')} · ${tm||(x=='H'?'Holiday · '+esc(isHol(S.date)):x=='L'?'On leave'+(leaveOf(s.id,S.date).reason?' · '+esc(leaveOf(s.id,S.date).reason):''):at.p+at.a?at.p+' of '+(at.p+at.a)+' days present':'No days marked')}</small></span></button>
-  <button class="fee ${st}" data-a="fee" aria-label="Fee ${fl}">${fl}</button>
-  <div class="pa"><button class="cam ${PH.has(S.date+'|'+s.id)?'has':''}" data-a="cam" aria-label="${PH.has(S.date+'|'+s.id)?'View attendance photo':'Take attendance photo'}">${CAM}</button>${mid}<button class="ab ${x=='A'||x=='L'?'on':''}" data-a="A" aria-pressed="${x=='A'}">Absent</button></div></div>`}).join('')}
+ $('#bt').innerHTML='<option value="">All batches</option>'+bs.map(x=>`<option ${x==S.batch?'selected':''}>${esc(x)}</option>`).join('');
+ $('#rl').textContent=k=='o'?'All recorded days':k=='d'?fmtD(now):fmtD(a)+' to '+fmtD(b);
+ if(!D.students.length){$('#dtt').innerHTML='';$('#dls').innerHTML='<div class="empty"><h3>No students yet</h3><p>Add students in the Students tab.</p></div>';return}
+ const rows=D.students.filter(s=>!S.batch||s.batch==S.batch).map(s=>({s,o:rangeDur(s.id,a,b)})).filter(r=>r.s.active||r.o.t>0).sort((p,q)=>q.o.t-p.o.t||byName(p.s,q.s));
+ let tot=0,cnt=0;rows.forEach(r=>{if(r.o.t>0){tot+=r.o.t;cnt++}});const mx=Math.max(1,...rows.map(r=>r.o.t));
+ $('#dtt').innerHTML=`<span>Total <b>${fmtDur(tot)}</b></span><span>Students with time <b>${cnt}</b></span>${cnt?`<span>Average <b>${fmtDur(tot/cnt)}</b></span>`:''}`;
+ $('#dls').innerHTML=rows.length?rows.map(({s,o})=>{const lg=(D.log[now]||{})[s.id],st=status(s,M),fc=st=='paid'?'g':st=='free'?'n':'r',fl={paid:'Fee paid',part:'Fee not fully paid',due:'Fee not paid',free:'No fee'}[st];
+  let sub;if(k=='d')sub=lg&&lg.in?'In '+fmtT(lg.in.t)+(lg.out?' · Out '+fmtT(lg.out.t):' · in class now'):(D.att[now]||{})[s.id]=='P'?'Present · no times recorded':'No check-in';
+  else sub=o.n?o.n+' day'+(o.n>1?'s':'')+' · avg '+fmtDur(o.t/o.n)+'/day':'No class time recorded';
+  return `<div class="dr" data-id="${s.id}"><span class="nm"><button class="fdot" data-a="fee" aria-label="${fl}. Open fees for ${esc(s.name)}"><i class="dot ${fc}"></i></button><span style="min-width:0"><button class="lnk" data-a="open">${esc(s.name)}</button><small>${esc(sub)}${o.miss?' · '+o.miss+' day'+(o.miss>1?'s':'')+' missing check-out':''}</small></span></span><span class="tm">${o.t>0?fmtDur(o.t):'-'}</span><span class="bar"><i style="width:${Math.round(o.t/mx*100)}%"></i></span></div>`}).join(''):'<p style="color:var(--mu)">No students to show.</p>'}
+
+/* ---------- Mark tab: photo + GPS check-in, check-out button, quick mark option ---------- */
+function markView(){
+ S.nq=false;
+ $('#pg').innerHTML=`<div class="sh"><h2>Mark attendance</h2></div>
+ <div class="tb"><div class="ms" style="margin-left:0"><button id="kp" aria-label="Previous day">‹</button><input type="date" id="kd" max="${td()}" aria-label="Choose date" style="width:auto"><button id="kn" aria-label="Next day">›</button><button id="kt">Today</button></div></div>
+ <div class="pn" id="kq0" style="padding:8px 14px"><label class="chk" style="margin:4px 0"><input type="checkbox" id="knq"><span><b>Mark without photo and GPS</b><small style="display:block;color:var(--mu);font-weight:400">Use only when the camera or location is not working. Past dates never need a photo.</small></span></label></div>
+ <div class="tb"><input type="search" id="kq" placeholder="Search student" aria-label="Search students"><select id="kb" aria-label="Filter by batch"></select></div>
+ <div class="chips" id="kc" style="margin-bottom:8px"></div><div class="sum" id="ks"></div><div class="kl" id="kl"></div>`;
+ const go=d=>{if(d&&d<=td()){S.date=d;drawMark()}};
+ $('#kp').onclick=()=>go(addDays(S.date,-1));$('#kn').onclick=()=>go(addDays(S.date,1));$('#kt').onclick=()=>go(td());$('#kd').onchange=e=>go(e.target.value);
+ $('#knq').onchange=e=>{S.nq=e.target.checked;drawMark()};
+ $('#kq').oninput=e=>{S.kq=e.target.value;drawMark()};$('#kb').onchange=e=>{S.batch=e.target.value;drawMark()};
+ $('#kc').onclick=e=>{const b=e.target.closest('[data-k]');if(b){S.kf=b.dataset.k;drawMark()}};
+ $('#kl').onclick=e=>{const b=e.target.closest('[data-a]'),r=e.target.closest('.kr');if(!b||!r)return;const id=r.dataset.id,a=b.dataset.a;
+  if(a=='in')startIn(id,S.date,true);else if(a=='P'||a=='A'){setAtt(id,S.date,a);drawMark()}else if(a=='out')checkOut(id);else if(a=='log')showLog(id,S.date);else if(a=='ph')viewPhoto(id,S.date)};
+ $('#kq').value=S.kq||'';drawMark()}
+function drawMark(){
+ const d=S.date,q=(S.kq||'').trim().toLowerCase(),f=S.kf||'all',hr=isHol(d),live=d==td(),quick=S.nq||!live;
+ const bs=[...new Set(D.students.map(s=>s.batch).filter(Boolean))].sort();if(S.batch&&!bs.includes(S.batch))S.batch='';
+ $('#kb').innerHTML='<option value="">All batches</option>'+bs.map(b=>`<option ${b==S.batch?'selected':''}>${esc(b)}</option>`).join('');
+ $('#kd').value=d;$('#knq').checked=!!S.nq;$('#kq0').hidden=!live;
+ const all=activeOn(d).filter(s=>!S.batch||s.batch==S.batch),c={P:0,A:0,N:0};
+ all.forEach(s=>{const e=eff(s.id,d);if(e=='P')c.P++;else if(e=='A'||e=='L')c.A++;else if(e!='H')c.N++});
+ $('#kc').innerHTML=[['all','All ('+all.length+')'],['N','Not marked ('+c.N+')']].map(k=>`<button class="${f==k[0]?'on':''}" data-k="${k[0]}">${k[1]}</button>`).join('')+(hr?`<span class="chip H" style="align-self:center">${esc(hr)}</span>`:'');
+ $('#ks').innerHTML=`<span>Present <b>${c.P}</b></span><span>Absent <b>${c.A}</b></span><span>Not marked <b>${c.N}</b></span>`;
+ if(!D.students.length)return $('#kl').innerHTML='<div class="empty"><h3>No students yet</h3><p>Add students in the Students tab first.</p></div>';
+ const v=all.filter(s=>(!q||s.name.toLowerCase().includes(q))&&(f!='N'||!eff(s.id,d)));
+ $('#kl').innerHTML=v.length?v.map(s=>{const e=eff(s.id,d),lg=(D.log[d]||{})[s.id];let mid;
+  if(e=='P')mid=lg&&live&&!lg.out?'<button class="co" data-a="out">Check out</button>':lg?`<button class="pb on" data-a="log">${lg.out?'Done':'Present'}</button>`:'<button class="pb on" data-a="P" aria-pressed="true">Present</button>';
+  else mid=quick?'<button class="pb" data-a="P" aria-pressed="false">Present</button>':'<button class="pb" data-a="in">Check in</button>';
+  const sub=lg&&lg.in?'In '+fmtT(lg.in.t)+(lg.out?' · Out '+fmtT(lg.out.t):''):e=='L'?'On leave':e=='H'?'Holiday':s.batch||'No batch';
+  return `<div class="kr ${e=='P'?'rp':e=='A'||e=='L'?'ra':e=='H'?'rh':''}" data-id="${s.id}"><span style="min-width:0;display:flex;gap:8px;align-items:center">${PH.has(d+'|'+s.id)?`<button class="thumb" data-a="ph" data-ph="${d}|${s.id}" aria-label="View photo of ${esc(s.name)}"></button>`:''}<span style="min-width:0"><b>${esc(s.name)}</b><small>${esc(sub)}</small></span></span>${mid}<button class="ab ${e=='A'||e=='L'?'on':''}" data-a="A" aria-pressed="${e=='A'||e=='L'}" aria-label="Mark ${esc(s.name)} absent">Absent</button></div>`}).join(''):`<div class="empty">${all.length?(f=='N'?'Everyone is marked.':'No students match.'):'No students attending on this date.'}</div>`;
+ document.querySelectorAll('#kl [data-ph]').forEach(b=>phGet(b.dataset.ph).then(r=>{if(r)b.style.backgroundImage='url("'+r.img+'")'}).catch(()=>{}))}
 
 /* ---------- Students tab ---------- */
 const byName=(a,b)=>a.name.localeCompare(b.name);
@@ -338,7 +380,7 @@ function histView(){
  const mv=n=>{const x=new Date(+S.hm.slice(0,4),+S.hm.slice(5)-1+n,1);S.hm=x.getFullYear()+'-'+p2(x.getMonth()+1);if(ym(S.hd)!=S.hm)S.hd=S.hm==ym(td())?td():S.hm+'-01';if(S.hd>td())S.hd=td();drawHist()};
  $('#hp').onclick=()=>mv(-1);$('#hn').onclick=()=>mv(1);
  $('#hc').onclick=e=>{const b=e.target.closest('[data-d]');if(b&&!b.disabled){S.hd=b.dataset.d;drawHist()}};
- $('#hd').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const sid=b.dataset.s,a=b.dataset.a;if(a=='P'||a=='A'){setAtt(sid,S.hd,a);drawHist()}else if(a=='ph')viewPhoto(sid,S.hd);else if(a=='open')openProfile(sid)};
+ $('#hd').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const sid=b.dataset.s,a=b.dataset.a;if(a=='P'||a=='A'){setAtt(sid,S.hd,a);drawHist()}else if(a=='ph')viewPhoto(sid,S.hd);else if(a=='open')openProfile(sid);else if(a=='ed')editDay(sid,S.hd)};
  drawHist()}
 function drawHist(){
  const m=S.hm,sid=S.hs||'',now=td();
@@ -354,14 +396,43 @@ function drawHist(){
   h+=`<button type="button" data-d="${d}" class="${cls} ${d==S.hd?'sel':''} ${d==now?'tdy':''}" ${d>now?'disabled':''} aria-label="${dLong(d)}"><b>${i}</b><small>${sm}</small></button>`}
  $('#hc').innerHTML=h;
  const d=S.hd,L=(S.hs?D.students.filter(s=>s.id==S.hs):studentsOn(d)).filter(s=>!s.join||s.join<=d),hr=isHol(d),c={P:0,A:0,L:0,H:0,N:0};
- L.forEach(s=>c[eff(s.id,d)||'N']++);
- let o=`<h3>${dLong(d)}</h3>${hr?`<p style="margin:6px 0"><span class="chip H">Holiday · ${esc(hr)}</span></p>`:''}<p style="margin:4px 0 8px"><b>${c.P}</b> present · <b>${c.A+c.L}</b> absent${c.L?' ('+c.L+' on leave)':''} · <b>${c.N}</b> not marked</p>`;
+ L.forEach(s=>c[eff(s.id,d)||'N']++);const dtot=L.reduce((a,s)=>a+dayMin(s.id,d),0),mt=S.hs?monthDur(S.hs,m):null;
+ let o=`<h3>${dLong(d)}</h3>${hr?`<p style="margin:6px 0"><span class="chip H">Holiday · ${esc(hr)}</span></p>`:''}<p style="margin:4px 0 8px"><b>${c.P}</b> present · <b>${c.A+c.L}</b> absent${c.L?' ('+c.L+' on leave)':''} · <b>${c.N}</b> not marked${dtot>0?' · <b>'+fmtDur(dtot)+'</b> class time':''}</p>${mt?`<p style="margin:0 0 8px;color:var(--mu)">${esc(mFull(m))}: <b style="color:var(--tx)">${fmtDur(mt.t)}</b> in class over ${mt.n} day${mt.n==1?'':'s'}${mt.miss?' · '+mt.miss+' missing check-out':''}</p>`:''}`;
  if(!L.length)o+='<p>No students on this date.</p>';
  L.forEach(s=>{const e=eff(s.id,d),lg=(D.log[d]||{})[s.id],x=(D.att[d]||{})[s.id]||'',ph=PH.has(d+'|'+s.id),lv=leaveOf(s.id,d);
-  const info=lg?[lg.in?'In '+fmtT(lg.in.t):'',lg.out?'Out '+fmtT(lg.out.t):''].filter(Boolean).join(' · ')+mapA(lg.in,'In map')+mapA(lg.out,'Out map'):e=='L'?'On leave'+(lv&&lv.reason?' · '+esc(lv.reason):''):e=='H'?'Holiday':'';
-  o+=`<div class="hrow"><div class="wh"><span class="av">${esc(s.name[0]||'?').toUpperCase()}</span><span style="min-width:0"><button class="lnk" data-a="open" data-s="${s.id}">${esc(s.name)}</button><small>${info||esc(s.batch||'')}</small></span></div><span class="chip ${e=='L'?'A':e||'N'}">${{P:'Present',A:'Absent',L:'On leave',H:'Holiday','':'Not marked'}[e]}</span>${ph?`<button class="thumb" data-a="ph" data-s="${s.id}" data-ph="${d}|${s.id}" aria-label="View photo of ${esc(s.name)}"></button>`:''}<span class="mini"><button class="p ${x=='P'?'on':''}" data-a="P" data-s="${s.id}" aria-label="Mark ${esc(s.name)} present">P</button><button class="a ${x=='A'?'on':''}" data-a="A" data-s="${s.id}" aria-label="Mark ${esc(s.name)} absent">A</button></span></div>`});
+  const du=lg?durMs(lg,d)/60000:0,info=lg?[lg.in?'In '+fmtT(lg.in.t):'',lg.out?'Out '+fmtT(lg.out.t):'',du>0?fmtDur(du)+(lg.out?'':' so far'):'',(lg.in&&lg.in.m)||(lg.out&&lg.out.m)?'edited':''].filter(Boolean).join(' · ')+mapA(lg.in,'In map')+mapA(lg.out,'Out map'):e=='L'?'On leave'+(lv&&lv.reason?' · '+esc(lv.reason):''):e=='H'?'Holiday':'';
+  o+=`<div class="hrow"><div class="wh"><span class="av">${esc(s.name[0]||'?').toUpperCase()}</span><span style="min-width:0"><button class="lnk" data-a="open" data-s="${s.id}">${esc(s.name)}</button><small>${info||esc(s.batch||'')}</small></span></div><span class="chip ${e=='L'?'A':e||'N'}">${{P:'Present',A:'Absent',L:'On leave',H:'Holiday','':'Not marked'}[e]}</span>${ph?`<button class="thumb" data-a="ph" data-s="${s.id}" data-ph="${d}|${s.id}" aria-label="View photo of ${esc(s.name)}"></button>`:''}<span class="mini"><button class="p ${x=='P'?'on':''}" data-a="P" data-s="${s.id}" aria-label="Mark ${esc(s.name)} present">P</button><button class="a ${x=='A'?'on':''}" data-a="A" data-s="${s.id}" aria-label="Mark ${esc(s.name)} absent">A</button></span><button class="ed" data-a="ed" data-s="${s.id}" aria-label="Edit attendance and times for ${esc(s.name)}">Edit</button></div>`});
  $('#hd').innerHTML=o;
  document.querySelectorAll('#hd [data-ph]').forEach(b=>phGet(b.dataset.ph).then(r=>{if(r)b.style.backgroundImage='url("'+r.img+'")'}).catch(()=>{}))}
+
+/* ---------- Edit one student's attendance and times for a past or current day ---------- */
+function editDay(sid,date){
+ const s=D.students.find(x=>x.id==sid);if(!s)return;
+ const cur=(D.att[date]||{})[sid]||'',old=(D.log[date]||{})[sid]||{},e=eff(sid,date);
+ const hm=t=>{if(!t)return'';const x=new Date(t);return p2(x.getHours())+':'+p2(x.getMinutes())};
+ const at=v=>new Date(date+'T'+v).getTime();
+ const m=modal(`<h3>Edit attendance</h3><p style="margin:2px 0 8px;color:var(--mu)">${esc(s.name)} · ${esc(dLong(date))}</p>
+  <label>Status<select id="e_s"><option value="">Not marked</option><option value="P">Present</option><option value="A">Absent</option></select></label>
+  ${!cur&&(e=='H'||e=='L')?`<small style="color:var(--mu)">Now shown as ${e=='H'?'holiday':'on leave'}. Choosing a status here replaces that for this day.</small>`:''}
+  <div class="fg" style="margin-top:6px"><label>Check-in time<input type="time" id="e_i" value="${hm(old.in&&old.in.t)}"></label><label>Check-out time<input type="time" id="e_o" value="${hm(old.out&&old.out.t)}"></label></div>
+  <p id="e_d" style="margin:4px 0;color:var(--mu)"></p>
+  <div class="dacts"><button class="btn gh" id="e_c">Clear times</button><span class="sp"></span><button class="btn gh" data-close>Cancel</button><button class="btn" id="e_v">Save changes</button></div>`);
+ const sel=$('#e_s',m),ti=$('#e_i',m),to=$('#e_o',m),dd=$('#e_d',m);sel.value=cur;
+ const upd=()=>{const on=sel.value=='P';ti.disabled=to.disabled=!on;$('#e_c',m).disabled=!on;
+  dd.textContent=on?(ti.value&&to.value?(at(to.value)>at(ti.value)?'Time in class: '+fmtDur((at(to.value)-at(ti.value))/60000):'Check-out must be after check-in.'):'Add both times to count class duration.'):'Times apply only to present students.'};
+ sel.onchange=upd;ti.oninput=to.oninput=upd;upd();
+ $('#e_c',m).onclick=()=>{ti.value=to.value='';upd()};
+ $('#e_v',m).onclick=async()=>{const v=sel.value;let a=null,b=null;
+  if(v=='P'){if(to.value&&!ti.value)return toast('Add the check-in time first',1);if(ti.value)a=at(ti.value);if(to.value)b=at(to.value);
+   if(a&&b&&b<=a)return toast('Check-out must be after check-in',1);if(date==td()&&((a&&a>Date.now())||(b&&b>Date.now())))return toast('Times cannot be in the future',1)}
+  if(!await reauth('Enter your passphrase to edit attendance.'))return;
+  setAtt(sid,date,v,false);
+  if(v=='P'){const L=D.log[date]||(D.log[date]={});let i=null,o=null;
+   if(a)i=hm(old.in&&old.in.t)==ti.value&&old.in?old.in:{...(old.in||{}),t:a,m:1};
+   if(b)o=hm(old.out&&old.out.t)==to.value&&old.out?old.out:{...(old.out||{}),t:b,m:1};
+   if(i||o){const r={};if(i)r.in=i;if(o)r.out=o;L[sid]=r}else delete L[sid];
+   if(!Object.keys(L).length)delete D.log[date]}
+  save();m.remove();refresh();toast('Attendance updated')}}
 
 /* ---------- Holidays and leave tab ---------- */
 const fmtD=d=>+d.slice(8)+' '+MN[+d.slice(5,7)-1].slice(0,3)+' '+d.slice(0,4);
@@ -449,19 +520,19 @@ function openSettings(){
  <div class="sec"><h3 style="font-size:1.05em">Tuition centre location</h3><p id="cs" style="margin:2px 0 6px;color:var(--mu)"></p><label>Allowed distance<select id="cr">${[50,100,200,500].map(x=>`<option value="${x}" ${(D.centre?D.centre.r:100)==x?'selected':''}>${x} metres</option>`).join('')}</select></label><div class="dacts" style="margin-top:0"><button class="btn gh" id="cset">Set this spot as centre</button><button class="btn gh" id="cclr">Clear</button></div></div>
  <div class="sec"><h3 style="font-size:1.05em">Attendance photo</h3><p style="margin:2px 0;color:var(--mu)">Every live check-in takes a photo. Photos stay on this device for 90 days and are not in the backup file.</p></div>
  <div class="sec"><h3 style="font-size:1.05em">Sign in</h3><div class="err" id="er"></div><div class="dacts" style="margin-top:0"><button class="btn gh" id="fpb"></button><button class="btn gh" id="pin">Change passphrase</button></div></div>
- <div class="sec"><h3 style="font-size:1.05em">Reports and backup</h3><p style="margin:4px 0 8px;color:var(--mu)">Your data lives only in this browser. Download a backup often The backup is encrypted with your passphrase. Excel reports are plain files, so keep them private.</p><div class="dacts" style="margin-top:0"><button class="btn gh" id="csv">${mFull(ym(S.date))} report (Excel)</button><button class="btn gh" id="lgc">Check-in log (Excel)</button><button class="btn gh" id="bk">Download backup</button><button class="btn gh" id="imp">Import students (Excel)</button><button class="btn gh" id="cloud">Cloud sync (Firebase)</button><button class="btn gh" id="rs">Restore backup</button></div></div>
+ <div class="sec"><h3 style="font-size:1.05em">Reports and backup</h3><p style="margin:4px 0 8px;color:var(--mu)">Your data lives only in this browser. Download a backup often The backup is encrypted with your passphrase. Excel reports are plain files, so keep them private.</p><div class="dacts" style="margin-top:0"><button class="btn gh" id="csv">${mFull(ym(S.date))} report (Excel)</button><button class="btn gh" id="lgc">Check-in log (Excel)</button><button class="btn gh" id="bk">Download backup</button><button class="btn gh" id="imp">Import students (Excel)</button><button class="btn gh" id="cphd">Delete photos from cloud</button><button class="btn gh" id="cloud">Cloud sync (Firebase)</button><button class="btn gh" id="rs">Restore backup</button></div></div>
  <div class="dacts"><button class="btn dng" id="wipe">Erase everything</button><span class="sp"></span><button class="btn gh" data-close>Close</button></div>`);
  const cs=()=>$('#cs',m).textContent=D.centre?'Centre saved. Check-ins farther than '+D.centre.r+' m will ask you to confirm.':'Not set. Stand at your tuition and tap Set this spot as centre.';cs();
  $('#cset',m).onclick=async()=>{const p=await getPos(true);if(p&&p.lat){D.centre={lat:p.lat,lng:p.lng,r:+$('#cr',m).value};save();cs();toast('Centre saved')}else if(p)toast('Could not read location',1)};
  $('#cclr',m).onclick=()=>{delete D.centre;save();cs()};$('#cr',m).onchange=e=>{if(D.centre){D.centre.r=+e.target.value;save();cs()}};
  const fpb=$('#fpb',m);fpb.textContent=V.f?'Turn off fingerprint':'Turn on fingerprint';
- fpb.onclick=async()=>{if(!await reauth('Enter your passphrase.',true))return;if(V.f){V.f=null;await flushQ();fpb.textContent='Turn on fingerprint';return toast('Fingerprint turned off')}
+ fpb.onclick=async()=>{if(!await reauth('Enter your passphrase.',true))return;if(V.f){V.f=null;await flushQ(true);fpb.textContent='Turn on fingerprint';return toast('Fingerprint turned off')}
   try{if(!await fpSupported())throw 0;await enrollFP();fpb.textContent='Turn off fingerprint';toast('Fingerprint enabled')}catch(e){$('#er',m).textContent=e?fpMsg(e):'Fingerprint is not available on this device.'}};
  $('#sn2',m).onclick=()=>{const n=$('#sn',m).value.trim();if(!n)return toast('Enter a name',1);D.name=n;save();m.remove();appView();toast('Saved')};
  $('#pin',m).onclick=async()=>{if(!await reauth('Enter your current passphrase.',true))return;m.remove();const o=modal(`<h3>Change passphrase</h3><div class="err" id="er"></div><label>New passphrase (10+ characters)<input id="n1" type="password" autocomplete="new-password"></label><label>Repeat it<input id="n2" type="password" autocomplete="new-password"></label><div class="dacts"><span class="sp"></span><button class="btn gh" data-close>Cancel</button><button class="btn" id="go">Change</button></div>`);
   $('#go',o).onclick=async()=>{const x=$('#n1',o).value,e=pwBad(x);if(e)return $('#er',o).textContent=e;if(x!=$('#n2',o).value)return $('#er',o).textContent='Passphrases did not match.';await setPw(x);o.remove();toast('Passphrase changed')}};
- $('#csv',m).onclick=()=>{const M=ym(S.date),q=v=>'"'+sf(String(v??'')).replace(/"/g,'""')+'"',rows=[['Name','Batch','Phone','Email','Monthly fee','Paid','Balance','Fee status','Days present','Days absent','Attendance %']];
-  D.students.filter(s=>inMonth(s,M)).sort((a,b)=>a.name.localeCompare(b.name)).forEach(s=>{const a=attStats(s,M),pd=paid(s,M),t=a.p+a.a;rows.push([s.name,s.batch,s.phone,s.email,due(s),pd,Math.max(0,due(s)-pd),{paid:'Paid',part:'Partial',due:'Unpaid',free:'No fee'}[status(s,M)],a.p,a.a,t?Math.round(a.p/t*100):''])});
+ $('#csv',m).onclick=()=>{const M=ym(S.date),q=v=>'"'+sf(String(v??'')).replace(/"/g,'""')+'"',rows=[['Name','Batch','Phone','Email','Monthly fee','Paid','Balance','Fee status','Days present','Days absent','Attendance %','Minutes in class','Days with class time']];
+  D.students.filter(s=>inMonth(s,M)).sort((a,b)=>a.name.localeCompare(b.name)).forEach(s=>{const a=attStats(s,M),pd=paid(s,M),t=a.p+a.a;rows.push([s.name,s.batch,s.phone,s.email,due(s),pd,Math.max(0,due(s)-pd),{paid:'Paid',part:'Partial',due:'Unpaid',free:'No fee'}[status(s,M)],a.p,a.a,t?Math.round(a.p/t*100):'',Math.round(monthDur(s.id,M).t),monthDur(s.id,M).n])});
   dl('tuition-report-'+M+'.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n'),'text/csv')};
  $('#lgc',m).onclick=()=>{const q=v=>'"'+sf(String(v??'')).replace(/"/g,'""')+'"',rows=[['Date','Student','Check in','In latitude','In longitude','In metres from centre','Check out','Out latitude','Out longitude','Minutes in class']];
   Object.keys(D.log).sort().forEach(d=>{for(const id in D.log[d]){const s=D.students.find(x=>x.id==id),r=D.log[d][id];if(!s)continue;rows.push([d,s.name,r.in?fmtT(r.in.t):'',r.in?.lat??'',r.in?.lng??'',r.in?.d??'',r.out?fmtT(r.out.t):'',r.out?.lat??'',r.out?.lng??'',r.in&&r.out?Math.round((r.out.t-r.in.t)/60000):''])}});
@@ -470,8 +541,10 @@ function openSettings(){
 $('#cloud',m).onclick=async()=>{if(!CLOUD.apiKey)return toast('Cloud sync is not set up in this copy of the app.',1);
  if(FB){if(!await reauth('Enter your passphrase to turn off cloud sync.',true))return;FB=TOK=null;localStorage.removeItem('tu_fb');localStorage.tu_syncoff=1;m.remove();return toast('Cloud sync turned off')}
  const pw=await askPw('Enter your passphrase to turn on cloud sync.');if(!pw)return;
- try{toast('Connecting…');await saveFb(await deriveCred(pw));localStorage.removeItem('tu_syncoff');NOPUSH=false;TOK=null;m.remove();await cloudSync(true)}catch(e){FB=null;toast(fbErr(e),1)}};
+ try{toast('Connecting…');await saveFb(await deriveCred(pw));localStorage.removeItem('tu_syncoff');NOPUSH=false;TOK=null;m.remove();await cloudSync()}catch(e){FB=null;toast(fbErr(e),1)}};
 $('#imp',m).onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx';i.onchange=async()=>{try{await importStudents(i.files[0])}catch(e){toast(e&&e.message=='headers'?'The first row must have Name and Email ID columns. Use the template.':'Could not read this file. Use the .xlsx template.',1)}};i.click()};
+$('#cphd',m).onclick=async()=>{if(!FB)return toast('Turn on cloud sync first',1);if(!await ask('Delete every attendance photo stored in the cloud? Photos on this device stay.','Delete'))return;if(!await reauth('Enter your passphrase to delete cloud photos.'))return;
+ try{toast('Deleting…');let n=0;for(const k of await photoIds()){await fs('/photos/'+encodeURIComponent(k),'DELETE');n++}toast(n?n+' cloud photos deleted':'No photos in the cloud')}catch(e){toast('Cloud: '+fbErr(e),1)}};
 $('#bk',m).onclick=async()=>{const pw=await askPw('Enter your passphrase to encrypt the backup.');if(!pw)return;dl('tuition-backup-'+td()+'.enc.json',JSON.stringify(await encBackup(pw)),'application/json');toast('Encrypted backup downloaded')};
  $('#rs',m).onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{let x=JSON.parse(await i.files[0].text());if(x.tm==2){const pw=await askPw('Enter the passphrase this backup was made with.',false);if(!pw)return;x=await decBackup(x,pw)}if(!Array.isArray(x.students)||typeof x.att!='object'||typeof x.pay!='object')throw 0;
    if(!await ask('Replace all current data with this backup ('+x.students.length+' students)?','Restore'))return;if(!await reauth('Enter your passphrase to restore this backup.',true))return;D=clean(x);save();m.remove();appView();toast('Backup restored')}catch(e){toast('That is not a valid backup file',1)}};i.click()};
@@ -493,12 +566,12 @@ function camClick(sid){const date=S.date;if(PH.has(date+'|'+sid))return viewPhot
 function showLog(sid,date){const s=D.students.find(x=>x.id==sid),r=(D.log[date]||{})[sid];if(!s||!r)return;
  const loc=p=>!p?'-':p.lat?`${p.d!=null?(p.d<=D.centre.r?'At the centre':p.d+' m from centre'):'Location saved'} (±${p.acc} m) ${mapA(p,'Open map')}`:'No location';
  const mins=r.in&&r.out?Math.round((r.out.t-r.in.t)/60000):null;
- const m=modal(`<h3>${esc(s.name)}</h3><p style="margin:2px 0 10px;color:var(--mu)">${dLong(date)}</p><div class="pay"><span><b>Check in</b> ${r.in?fmtT(r.in.t):'-'}<br><small>${loc(r.in)}</small></span></div><div class="pay"><span><b>Check out</b> ${r.out?fmtT(r.out.t):'Not yet'}<br><small>${loc(r.out)}</small></span></div>${mins!=null?`<p>Time in class: <b>${Math.floor(mins/60)} h ${mins%60} min</b></p>`:''}<div class="dacts"><button class="btn dng" id="un">Undo check-in</button>${r.out?'<button class="btn gh" id="uo">Clear check-out</button>':''}<span class="sp"></span><button class="btn" data-close>Close</button></div>`);
- $('#un',m).onclick=()=>{setAtt(sid,date,'P');m.remove();refresh()};
+ const m=modal(`<h3>${esc(s.name)}</h3><p style="margin:2px 0 10px;color:var(--mu)">${dLong(date)}</p><div class="pay"><span><b>Check in</b> ${r.in?fmtT(r.in.t):'-'}<br><small>${loc(r.in)}</small></span></div><div class="pay"><span><b>Check out</b> ${r.out?fmtT(r.out.t):'Not yet'}<br><small>${loc(r.out)}</small></span></div>${mins!=null?`<p>Time in class: <b>${Math.floor(mins/60)} h ${mins%60} min</b></p>`:''}<div class="dacts"><button class="btn dng" id="un">Clear attendance</button>${r.out?'<button class="btn gh" id="uo">Clear check-out</button>':''}<span class="sp"></span><button class="btn" data-close>Close</button></div>`);
+ $('#un',m).onclick=async()=>{if(!await ask('Clear this attendance? The photo, times and location are deleted for good.','Clear'))return;setAtt(sid,date,'',false);m.remove();refresh();toast('Attendance cleared')};
  const uo=$('#uo',m);if(uo)uo.onclick=()=>{delete r.out;save();m.remove();refresh()}}
 
 /* ---------- attendance photo ---------- */
-function toJpeg(src,w,h){const z=Math.min(1,480/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*z);c.height=Math.round(h*z);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.6)}
+function toJpeg(src,w,h){const z=Math.min(1,360/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*z);c.height=Math.round(h*z);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.55)}
 async function savePhoto(sid,date,img,m,pos){try{await phPut(date+'|'+sid,{img,at:Date.now()})}catch(e){return toast('Could not store the photo. Marked present without it.',1)}
  m.remove();if((D.att[date]||{})[sid]!='P')finalizeIn(sid,date,pos||{});else refresh();toast('Photo saved')}
 function openCam(sid,date,pos){
@@ -518,33 +591,27 @@ async function viewPhoto(sid,date){
  const m=modal(`<h3>${esc(s.name)}</h3><p style="margin:2px 0 10px;color:var(--mu)">${dLong(date)} at ${new Date(r.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}</p><div class="cv"><img src="${r.img}" alt="Attendance photo of ${esc(s.name)}"></div><div class="dacts"><button class="btn dng" id="rm">Remove photo</button><button class="btn gh" id="rt">Retake</button><span class="sp"></span><button class="btn" data-close>Close</button></div>`);
  $('#rm',m).onclick=async()=>{await phDel(date+'|'+sid);m.remove();refresh();toast('Photo removed')};
  $('#rt',m).onclick=async()=>{await phDel(date+'|'+sid);m.remove();refresh();openCam(sid,date)}}
-(async()=>{try{const ks=await tx('readonly',s=>s.getAllKeys()),old=addDays(td(),-90);PH=new Set(ks);for(const k of ks)if(k.slice(0,10)<old)await phDel(k);if(document.querySelector('#list'))drawList()}catch(e){}})();
+(async()=>{try{const ks=await tx('readonly',s=>s.getAllKeys()),old=addDays(td(),-90);PH=new Set(ks);for(const k of ks)if(k.slice(0,10)<old)await phDel(k);if(document.querySelector('#kl'))drawMark()}catch(e){}})();
 
 /* ---------- read-only student profile, guarded edit, backup cleaning ---------- */
 const sf=v=>/^[=+\-@\t\r]/.test(v)&&!/^\+?[\d\s()-]+$/.test(v)?"'"+v:v;
 async function editStudent(id){if(await reauth('Enter your passphrase to edit student details.'))openStudent(id)}
-function openProfile(id){const s=D.students.find(x=>x.id==id);if(!s)return;let mo=ym(S.date),ed=false;
+function openProfile(id){const s=D.students.find(x=>x.id==id);if(!s)return;let mo=ym(S.date);
  const m=modal(`<div id="pf"></div><div class="dacts"><span class="sp"></span><button class="btn" data-close>Close</button></div>`),root=$('#pf',m);
  const draw=()=>{const now=td(),first=new Date(+mo.slice(0,4),+mo.slice(5)-1,1).getDay(),at=attStats(s,mo),t=at.p+at.a,L={P:'P',A:'A',L:'Leave',H:'Hol'},pr=[],ab=[];let c='';
-  for(let i=1;i<=dim(mo);i++){const d=mo+'-'+p2(i),off=d>now||(s.join&&d<s.join),v=off?'':eff(s.id,d);if(v=='P')pr.push(i);else if(v=='A'||v=='L')ab.push(i);const t2=`<span>${i}</span><small>${L[v]||''}</small>`;c+=ed&&!off?`<button class="c ${v}" data-d="${d}" aria-label="${mFull(mo)} ${i}">${t2}</button>`:`<div class="c ${v} ${off?'x':''}">${t2}</div>`}
+  for(let i=1;i<=dim(mo);i++){const d=mo+'-'+p2(i),off=d>now||(s.join&&d<s.join),v=off?'':eff(s.id,d);if(v=='P')pr.push(i);else if(v=='A'||v=='L')ab.push(i);c+=`<div class="c ${v} ${off?'x':''}"><span>${i}</span><small>${L[v]||''}</small></div>`}
   root.innerHTML=`<div class="wh"><span class="av">${esc(s.name[0]||'?').toUpperCase()}</span><span style="min-width:0"><h3>${esc(s.name)}</h3><small>${esc([s.batch,s.active?'':'Not attending'].filter(Boolean).join(' · ')||'No batch')}</small></span></div>${s.email?`<p style="margin:8px 0 0"><a class="lk" style="margin:0" href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>`:''}
   <div class="ms" style="margin:10px 0 6px"><button data-a="pm" aria-label="Previous month">‹</button><b>${mFull(mo)}</b><button data-a="nm" aria-label="Next month">›</button></div>
-  <div class="sum"><span>Attended <b>${at.p}</b></span><span>Absent <b>${at.a}</b></span><span>Attendance <b>${t?Math.round(at.p/t*100)+'%':'-'}</b></span></div>
+  <div class="sum"><span>Attended <b>${at.p}</b></span><span>Absent <b>${at.a}</b></span><span>Attendance <b>${t?Math.round(at.p/t*100)+'%':'-'}</b></span><span>Time in class <b>${fmtDur(monthDur(s.id,mo).t)}</b></span></div>
   <div class="cal">${'SMTWTFS'.split('').map(x=>`<i>${x}</i>`).join('')}${'<span></span>'.repeat(first)}${c}</div>
-  <p style="margin:6px 0"><b>Days attended:</b> ${pr.join(', ')||'none'}</p><p style="margin:6px 0"><b>Days absent:</b> ${ab.join(', ')||'none'}</p><small style="color:var(--mu)">${ed?'Tap a day: Present, then Absent, then cleared. ':''}Leave days count as absent. Holidays are not counted.</small><div class="tb" style="margin-top:10px">${ed?'<button class="btn gh" data-a="clr">Clear this month</button><button class="btn" data-a="done">Done</button>':'<button class="btn gh" data-a="ed">Edit attendance</button>'}</div>`};
- root.onclick=async e=>{const c=e.target.closest('[data-d]');
-  if(c&&ed){const d=c.dataset.d,v=(D.att[d]||{})[s.id];setAtt(s.id,d,v=='P'?'A':v=='A'?'':'P',false);draw();refresh();return}
-  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
-  if(a=='ed'){if(await reauth('Enter your passphrase to edit attendance.')){ed=true;draw()}}
-  else if(a=='done'){ed=false;draw()}
-  else if(a=='clr'){if(await ask('Delete all attendance records for '+s.name+' in '+mFull(mo)+'?','Delete')){for(let i=1;i<=dim(mo);i++)setAtt(s.id,mo+'-'+p2(i),'',false);draw();refresh();toast('Attendance cleared')}}
-  else{const x=new Date(+mo.slice(0,4),+mo.slice(5)-1+(a=='pm'?-1:1),1);mo=x.getFullYear()+'-'+p2(x.getMonth()+1);draw()}};draw()}
+  <p style="margin:6px 0"><b>Days attended (${pr.length}):</b> ${pr.map(n=>n+' '+MN[+mo.slice(5)-1].slice(0,3)).join(', ')||'none'}</p><p style="margin:6px 0"><b>Days absent (${ab.length}):</b> ${ab.map(n=>n+' '+MN[+mo.slice(5)-1].slice(0,3)).join(', ')||'none'}</p><small style="color:var(--mu)">Read only. Leave days count as absent. Holidays are not counted.</small>`};
+ root.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const x=new Date(+mo.slice(0,4),+mo.slice(5)-1+(b.dataset.a=='pm'?-1:1),1);mo=x.getFullYear()+'-'+p2(x.getMonth()+1);draw()};draw()}
 const ID=/^[\w-]{1,40}$/,DT=/^\d{4}-\d{2}-\d{2}$/,sx=(v,n)=>String(v??'').slice(0,n),dt=v=>DT.test(v),ro=v=>v&&typeof v=='object'?v:{};
 function clean(x){const o=blank(),ok=new Set();o.name=sx(x.name,80);
  x.students.forEach(s=>{if(s&&ID.test(s.id)){ok.add(s.id);o.students.push({id:s.id,name:sx(s.name,80),phone:sx(s.phone,20),email:sx(s.email,120),parent:sx(s.parent,80),batch:sx(s.batch,60),note:sx(s.note,200),fee:Math.max(0,+s.fee||0),join:dt(s.join)?s.join:'',active:!!s.active})}});
  for(const d in ro(x.att)){if(!dt(d))continue;const e={};for(const k in ro(x.att[d]))if(ok.has(k)&&['P','A'].includes(x.att[d][k]))e[k]=x.att[d][k];if(Object.keys(e).length)o.att[d]=e}
  for(const m in ro(x.pay)){if(!/^\d{4}-\d{2}$/.test(m))continue;const e={};for(const k in ro(x.pay[m]))if(ok.has(k)&&Array.isArray(x.pay[m][k]))e[k]=x.pay[m][k].map(p=>({amt:+ro(p).amt||0,date:dt(ro(p).date)?p.date:''})).filter(p=>p.amt>0);o.pay[m]=e}
- for(const d in ro(x.log)){if(!dt(d))continue;const e={};for(const k in ro(x.log[d])){if(!ok.has(k))continue;const q={};for(const w of['in','out']){const p=ro(x.log[d][k])[w];if(p&&+p.t){q[w]={t:+p.t};for(const f of['lat','lng','acc','d'])if(Number.isFinite(p[f]))q[w][f]=p[f]}}if(q.in||q.out)e[k]=q}if(Object.keys(e).length)o.log[d]=e}
+ for(const d in ro(x.log)){if(!dt(d))continue;const e={};for(const k in ro(x.log[d])){if(!ok.has(k))continue;const q={};for(const w of['in','out']){const p=ro(x.log[d][k])[w];if(p&&+p.t){q[w]={t:+p.t};for(const f of['lat','lng','acc','d','m'])if(Number.isFinite(p[f]))q[w][f]=p[f]}}if(q.in||q.out)e[k]=q}if(Object.keys(e).length)o.log[d]=e}
  o.hol=(x.hol||[]).filter(h=>h&&ID.test(h.id)&&dt(h.from)&&dt(h.to)).map(h=>({id:h.id,from:h.from,to:h.to,reason:sx(h.reason,60)}));
  o.leave=(x.leave||[]).filter(l=>l&&ID.test(l.id)&&dt(l.from)&&dt(l.to)&&Array.isArray(l.sids)).map(l=>({id:l.id,sids:l.sids.filter(i=>ok.has(i)),from:l.from,to:l.to,reason:sx(l.reason,60)})).filter(l=>l.sids.length);
  o.off=(Array.isArray(x.off)?x.off:[]).map(Number).filter(n=>n>=0&&n<=6);
@@ -579,8 +646,8 @@ async function importStudents(f){const rows=await readXlsx(f);
  D.students.push(...ok);save();refresh();toast(ok.length+' students imported')}
 
 /* ---------- Firebase Firestore sync (REST, encrypted data only) ---------- */
-let FB=null,TOK=null,TEXP=0,UID='',NOPUSH=false,LASTD=null,CT=0,PEND=null,SERR=0,CN=0;
-const fbErr=e=>/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN/.test(e.message)?'No cloud data found for this passphrase. Check the passphrase, and make sure cloud sync was turned on and finished on your original device first.':/API key|API_KEY/i.test(e.message)?'The Firebase API key is not valid.':/OPERATION_NOT_ALLOWED|CONFIGURATION_NOT_FOUND/.test(e.message)?'Firebase Authentication is not set up yet. In the Firebase console open Authentication, click Get started, then turn on Email/Password.':/Failed to fetch/i.test(e.message)?'Could not reach Firebase. Check your internet connection and the API key.':e.message;
+let PUSHED=null,FB=null,TOK=null,TEXP=0,UID='',NOPUSH=false,LASTD=null,CT=0,PEND=null,SERR=0,CN=0;
+const fbErr=e=>/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN/.test(e.message)?'No cloud data found for this passphrase.':/API key|API_KEY/i.test(e.message)?'The Firebase API key is not valid.':/OPERATION_NOT_ALLOWED/.test(e.message)?'Turn on Email/Password sign-in in Firebase Authentication.':e.message;
 async function fbAuth(kind){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+kind+'?key='+encodeURIComponent(FB.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:FB.email,password:FB.pw,returnSecureToken:true})}),j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||'Sign-in failed');return j}
 async function fbTok(){if(TOK&&Date.now()<TEXP)return TOK;let j;try{j=await fbAuth('signInWithPassword')}catch(e){if(FB.noCreate||!/EMAIL_NOT_FOUND|INVALID_LOGIN|INVALID_PASSWORD/.test(e.message))throw e;try{j=await fbAuth('signUp')}catch(e2){throw new Error(/EMAIL_EXISTS/.test(e2.message)?'The cloud account does not match this passphrase.':e2.message)}}TOK=j.idToken;UID=j.localId;TEXP=Date.now()+(+j.expiresIn-120)*1000;return TOK}
 async function deriveCred(pw){const k=await crypto.subtle.importKey('raw',enc8.encode(pw),'PBKDF2',false,['deriveBits']),b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-512',salt:enc8.encode('tuition-cloud-account-v1|'+CLOUD.projectId),iterations:IT},k,384)),hx=a=>[...a].map(x=>x.toString(16).padStart(2,'0')).join('');return{email:'u'+hx(b.subarray(0,16))+'@tuition-sync.app',pw:hx(b.subarray(16,48))}}
@@ -591,23 +658,23 @@ const pv=d=>Object.fromEntries(Object.entries((d&&d.fields)||{}).map(([k,v])=>[k
 
 async function saveFb(c){FB=Object.assign({},CLOUD,{email:c.email,pw:c.pw});localStorage.tu_fb=JSON.stringify(await gcm(CK,enc8.encode(JSON.stringify({email:c.email,pw:c.pw})),'fb'))}
 async function loadFb(){FB=null;if(!CLOUD.apiKey||!CLOUD.projectId)return;try{FB=Object.assign({},CLOUD,JSON.parse(dec8.decode(await ungcm(CK,JSON.parse(localStorage.tu_fb),'fb'))))}catch(e){FB=null}}
-async function cloudPush(){clearTimeout(CT);if(!FB||NOPUSH||!LASTD)return;try{const ct=LASTD.ct,n=Math.ceil(ct.length/8e5)||1;
+async function cloudPush(){clearTimeout(CT);if(!FB||NOPUSH||!LASTD||LASTD===PUSHED)return;try{const L=LASTD,ct=L.ct,n=Math.ceil(ct.length/8e5)||1;
  for(let i=0;i<n;i++)await fs('/chunks/c'+i,'PATCH',fv({s:ct.slice(i*8e5,(i+1)*8e5)}));
- await fs('','PATCH',fv({u:V.u,it:V.it,salt:V.salt,wpiv:V.wp.iv,wpct:V.wp.ct,iv:LASTD.iv,n}));
- for(let i=n;i<CN;i++)await fs('/chunks/c'+i,'DELETE');CN=n;SERR=0}catch(e){if(!SERR){SERR=1;toast('Cloud sync failed. It will retry.',1)}CT=setTimeout(cloudPush,30000)}}
-async function cloudGet(){const d=await fs('','GET');if(!d)return null;const m=pv(d);
- if(!(m.n>=1&&m.n<=200)||!(m.it>=1e5&&m.it<=5e6)||typeof m.salt!='string'||!m.wpiv||!m.wpct||!m.iv)throw new Error('The saved cloud data looks damaged.');
- const parts=await Promise.all(Array.from({length:m.n},(_,i)=>fs('/chunks/c'+i,'GET')));if(parts.some(p=>!p))throw new Error('The saved cloud data is incomplete.');CN=m.n;
+ await fs('','PATCH',fv({u:V.u,it:V.it,salt:V.salt,wpiv:V.wp.iv,wpct:V.wp.ct,iv:L.iv,n}));
+ for(let i=n;i<CN;i++)await fs('/chunks/c'+i,'DELETE');CN=n;SERR=0;PUSHED=L}catch(e){if(!SERR){SERR=1;toast('Cloud sync failed. It will retry.',1)}CT=setTimeout(cloudPush,30000)}}
+async function cloudMeta(){const d=await fs('','GET');if(!d)return null;const m=pv(d);
+ if(!(m.n>=1&&m.n<=200)||!(m.it>=1e5&&m.it<=5e6)||typeof m.salt!='string'||!m.wpiv||!m.wpct||!m.iv)throw new Error('The saved cloud data looks damaged.');return m}
+async function cloudChunks(m){const parts=await Promise.all(Array.from({length:m.n},(_,i)=>fs('/chunks/c'+i,'GET')));if(parts.some(p=>!p))throw new Error('The saved cloud data is incomplete.');CN=m.n;
  return{u:m.u,meta:{salt:m.salt,it:m.it,wp:{iv:m.wpiv,ct:m.wpct}},data:{iv:m.iv,ct:parts.map(p=>pv(p).s).join('')}}}
+async function cloudGet(){const m=await cloudMeta();return m&&cloudChunks(m)}
 async function photoIds(){const ids=new Set();let tk='';do{const r=await fs('/photos','GET',undefined,'pageSize=300&mask.fieldPaths=iv'+(tk?'&pageToken='+encodeURIComponent(tk):''));for(const d of(r&&r.documents)||[])ids.add(decodeURIComponent(d.name.split('/').pop()));tk=r&&r.nextPageToken}while(tk);return ids}
-async function cloudSync(manual){try{const c=await cloudGet();
-  if(c){let o;try{o=JSON.parse(dec8.decode(await ungcm(CK,c.data,'data')))}catch(e){NOPUSH=true;return toast('This Firebase account holds data from a different vault. Sync is paused so nothing is overwritten.',1)}
-   if(c.u>(V.u||0)){D=Object.assign(blank(),o);V.u=c.u;V.salt=c.meta.salt;V.it=c.meta.it;V.wp=c.meta.wp;LASTD=c.data;await tx('readwrite',s=>s.put(c.data,'__data'));localStorage[VK]=JSON.stringify(V);appView();toast('Updated from cloud')}}
-  if(!c||c.u<=(V.u||0)){await flushQ();await cloudPush()}
-  const sh=await photoIds();
-  for(const k of sh)if(!PH.has(k)){const e=pv(await fs('/photos/'+encodeURIComponent(k),'GET'));if(e.iv&&e.ct){await tx('readwrite',s=>s.put({iv:e.iv,ct:e.ct},k));PH.add(k)}}
-  for(const k of[...PH])if(!sh.has(k)&&k!='__data'){const e=await tx('readonly',s=>s.get(k));if(e)await fs('/photos/'+encodeURIComponent(k),'PATCH',fv({iv:e.iv,ct:e.ct}))}
- if(manual)toast('Cloud sync complete. Your data is saved online.')
+const OTHER='This Firebase account holds data from a different vault. Sync is paused so nothing is overwritten.';
+async function cloudSync(){try{const m=await cloudMeta();
+  if(m){CN=m.n;
+   if(m.u>(V.u||0)){const c=await cloudChunks(m);let o;try{o=await unpack(await ungcm(CK,c.data,'data'))}catch(e){NOPUSH=true;return toast(OTHER,1)}
+    D=Object.assign(blank(),o);V.u=c.u;V.salt=c.meta.salt;V.it=c.meta.it;V.wp=c.meta.wp;LASTD=PUSHED=c.data;await tx('readwrite',s=>s.put(c.data,'__data'));localStorage[VK]=JSON.stringify(V);appView();return toast('Updated from cloud')}
+   if(m.salt!==V.salt||m.wpiv!==V.wp.iv){const c=await cloudChunks(m);try{await unpack(await ungcm(CK,c.data,'data'))}catch(e){NOPUSH=true;return toast(OTHER,1)}}}
+  if(!m||m.u<(V.u||0)){await flushQ(true);await cloudPush()}
  }catch(e){toast('Cloud sync: '+fbErr(e),1)}}
 function restoreView(){$('#root').innerHTML=shell(`<h1>Restore from cloud</h1><p>Enter your passphrase to download your encrypted data. It stays encrypted until you unlock it.</p><div class="err" id="er"></div><label>Passphrase<input id="pw" type="password" autocomplete="current-password"></label><button class="btn" id="go" style="width:100%;margin-top:6px">Restore</button><button class="btn gh" id="bkb" style="width:100%;margin-top:8px">Back</button>`);
  $('#bkb').onclick=setupView;
